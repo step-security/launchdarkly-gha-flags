@@ -18729,9 +18729,9 @@ var require_eventsource = __commonJS({
     var { getGlobalDispatcher } = require_global2();
     var experimentalWarned = false;
     var defaultReconnectionTime = 3e3;
-    var CONNECTING = 0;
-    var OPEN = 1;
-    var CLOSED = 2;
+    var CONNECTING2 = 0;
+    var OPEN2 = 1;
+    var CLOSED2 = 2;
     var ANONYMOUS = "anonymous";
     var USE_CREDENTIALS = "use-credentials";
     var EventSource = class _EventSource extends EventTarget {
@@ -18742,7 +18742,7 @@ var require_eventsource = __commonJS({
       };
       #url = null;
       #withCredentials = false;
-      #readyState = CONNECTING;
+      #readyState = CONNECTING2;
       #request = null;
       #controller = null;
       #dispatcher;
@@ -18829,8 +18829,8 @@ var require_eventsource = __commonJS({
         return this.#withCredentials;
       }
       #connect() {
-        if (this.#readyState === CLOSED) return;
-        this.#readyState = CONNECTING;
+        if (this.#readyState === CLOSED2) return;
+        this.#readyState = CONNECTING2;
         const fetchParams = {
           request: this.#request,
           dispatcher: this.#dispatcher
@@ -18862,7 +18862,7 @@ var require_eventsource = __commonJS({
             this.dispatchEvent(new Event("error"));
             return;
           }
-          this.#readyState = OPEN;
+          this.#readyState = OPEN2;
           this.dispatchEvent(new Event("open"));
           this.#state.origin = response.urlList[response.urlList.length - 1].origin;
           const eventSourceStream = new EventSourceStream({
@@ -18893,11 +18893,11 @@ var require_eventsource = __commonJS({
        * @returns {Promise<void>}
        */
       async #reconnect() {
-        if (this.#readyState === CLOSED) return;
-        this.#readyState = CONNECTING;
+        if (this.#readyState === CLOSED2) return;
+        this.#readyState = CONNECTING2;
         this.dispatchEvent(new Event("error"));
         await delay(this.#state.reconnectionTime);
-        if (this.#readyState !== CONNECTING) return;
+        if (this.#readyState !== CONNECTING2) return;
         if (this.#state.lastEventId.length) {
           this.#request.headersList.set("last-event-id", this.#state.lastEventId, true);
         }
@@ -18909,8 +18909,8 @@ var require_eventsource = __commonJS({
        */
       close() {
         webidl.brandCheck(this, _EventSource);
-        if (this.#readyState === CLOSED) return;
-        this.#readyState = CLOSED;
+        if (this.#readyState === CLOSED2) return;
+        this.#readyState = CLOSED2;
         this.#controller.abort();
         this.#request = null;
       }
@@ -18962,21 +18962,21 @@ var require_eventsource = __commonJS({
         __proto__: null,
         configurable: false,
         enumerable: true,
-        value: CONNECTING,
+        value: CONNECTING2,
         writable: false
       },
       OPEN: {
         __proto__: null,
         configurable: false,
         enumerable: true,
-        value: OPEN,
+        value: OPEN2,
         writable: false
       },
       CLOSED: {
         __proto__: null,
         configurable: false,
         enumerable: true,
-        value: CLOSED,
+        value: CLOSED2,
         writable: false
       }
     };
@@ -19161,7 +19161,7 @@ var require_cjs = __commonJS({
       return `/${value.replace(/~/g, "~0").replace(/\//g, "~1")}`;
     }
     function unescape(ref) {
-      return ref.indexOf("~") ? ref.replace(/~1/g, "/").replace(/~0/g, "~") : ref;
+      return ref.includes("~") ? ref.replace(/~1/g, "/").replace(/~0/g, "~") : ref;
     }
     function getComponents(reference) {
       const referenceWithoutPrefix = reference.startsWith("/") ? reference.substring(1) : reference;
@@ -19174,20 +19174,6 @@ var require_cjs = __commonJS({
       return !reference.match(/\/\/|(^\/.*~[^0|^1])|~$/);
     }
     var AttributeReference = class {
-      /**
-       * Take an attribute reference string, or literal string, and produce
-       * an attribute reference.
-       *
-       * Legacy user objects would have been created with names not
-       * references. So, in that case, we need to use them as a component
-       * without escaping them.
-       *
-       * e.g. A user could contain a custom attribute of `/a` which would
-       * become the literal `a` if treated as a reference. Which would cause
-       * it to no longer be redacted.
-       * @param refOrLiteral The attribute reference string or literal string.
-       * @param literal it true the value should be treated as a literal.
-       */
       constructor(refOrLiteral, literal = false) {
         if (!literal) {
           this.redactionName = refOrLiteral;
@@ -19223,9 +19209,7 @@ var require_cjs = __commonJS({
         let current = target;
         for (let index2 = 0; index2 < components.length; index2 += 1) {
           const component = components[index2];
-          if (current !== null && current !== void 0 && // See https://eslint.org/docs/rules/no-prototype-builtins
-          Object.prototype.hasOwnProperty.call(current, component) && typeof current === "object" && // We do not want to allow indexing into an array.
-          !Array.isArray(current)) {
+          if (current !== null && current !== void 0 && Object.prototype.hasOwnProperty.call(current, component) && typeof current === "object" && !Array.isArray(current)) {
             current = current[component];
           } else {
             return void 0;
@@ -19447,7 +19431,6 @@ var require_cjs = __commonJS({
     }
     function legacyToSingleKind(user) {
       const singleKindContext = {
-        // Key was coerced to a string for eval and events, so we can do that up-front.
         ...user.custom || [],
         kind: "user",
         key: String(user.key)
@@ -19480,19 +19463,12 @@ var require_cjs = __commonJS({
       }
       if (user.privateAttributeNames !== null && user.privateAttributeNames !== void 0) {
         singleKindContext._meta = {
-          privateAttributes: user.privateAttributeNames
+          privateAttributes: user.privateAttributeNames.map((name) => new AttributeReference(name, true).redactionName)
         };
       }
       return singleKindContext;
     }
     var Context = class _Context {
-      /**
-       * Contexts should be created using the static factory method {@link Context.fromLDContext}.
-       * @param kind The kind of the context.
-       *
-       * The factory methods are static functions within the class because they access private
-       * implementation details, so they cannot be free functions.
-       */
       constructor(valid, kind, message) {
         this._isMulti = false;
         this._isUser = false;
@@ -19553,7 +19529,10 @@ var require_cjs = __commonJS({
         if (kinds.length === 1) {
           const kind = kinds[0];
           const created2 = new _Context(true, kind);
-          created2._context = { ...contexts[kind], kind };
+          created2._context = {
+            ...contexts[kind],
+            kind
+          };
           created2._privateAttributeReferences = privateAttributes;
           created2._isUser = kind === "user";
           return created2;
@@ -19597,12 +19576,6 @@ var require_cjs = __commonJS({
         };
         return created;
       }
-      /**
-       * Attempt to create a {@link Context} from an {@link LDContext}.
-       * @param context The input context to create a Context from.
-       * @returns a {@link Context}, if the context was not valid, then the returned contexts `valid`
-       * property will be false.
-       */
       static fromLDContext(context) {
         if (!context) {
           return _Context._contextForError("unknown", "No context specified. Returning default value");
@@ -19618,11 +19591,6 @@ var require_cjs = __commonJS({
         }
         return _Context._contextForError("unknown", "Context was not of a valid kind");
       }
-      /**
-       * Creates a {@link LDContext} from a {@link Context}.
-       * @param context to be converted
-       * @returns an {@link LDContext} if input was valid, otherwise undefined
-       */
       static toLDContext(context) {
         if (!context.valid) {
           return void 0;
@@ -19641,35 +19609,18 @@ var require_cjs = __commonJS({
         });
         return result;
       }
-      /**
-       * Attempt to get a value for the given context kind using the given reference.
-       * @param reference The reference to the value to get.
-       * @param kind The kind of the context to get the value for.
-       * @returns a value or `undefined` if one is not found.
-       */
       valueForKind(reference, kind = DEFAULT_KIND) {
         if (reference.isKind) {
           return this.kinds;
         }
         return _Context._getValueFromContext(reference, this._contextForKind(kind));
       }
-      /**
-       * Attempt to get a key for the specified kind.
-       * @param kind The kind to get a key for.
-       * @returns The key for the specified kind, or undefined.
-       */
       key(kind = DEFAULT_KIND) {
         return this._contextForKind(kind)?.key;
       }
-      /**
-       * True if this is a multi-kind context.
-       */
       get isMultiKind() {
         return this._isMulti;
       }
-      /**
-       * Get the canonical key for this context.
-       */
       get canonicalKey() {
         if (this._isUser) {
           return this._context.key;
@@ -19679,18 +19630,12 @@ var require_cjs = __commonJS({
         }
         return `${this.kind}:${encodeKey(this._context.key)}`;
       }
-      /**
-       * Get the kinds of this context.
-       */
       get kinds() {
         if (this._isMulti) {
           return Object.keys(this._contexts);
         }
         return [this.kind];
       }
-      /**
-       * Get the kinds, and their keys, for this context.
-       */
       get kindsAndKeys() {
         if (this._isMulti) {
           return Object.entries(this._contexts).reduce((acc, [kind, context]) => {
@@ -19698,23 +19643,13 @@ var require_cjs = __commonJS({
             return acc;
           }, {});
         }
-        return { [this.kind]: this._context.key };
+        return {
+          [this.kind]: this._context.key
+        };
       }
-      /**
-       * Get the attribute references.
-       *
-       * @param kind
-       */
       privateAttributes(kind) {
         return this._privateAttributeReferences?.[kind] || [];
       }
-      /**
-       * Get the underlying context objects from this context.
-       *
-       * This method is intended to be used in event generation.
-       *
-       * The returned objects should not be modified.
-       */
       getContexts() {
         if (this._isMulti) {
           return Object.entries(this._contexts);
@@ -19724,13 +19659,6 @@ var require_cjs = __commonJS({
       get legacy() {
         return this._wasLegacy;
       }
-      /**
-       * Get the serialized canonical JSON for this context. This is not filtered for use in events.
-       *
-       * This method will cache the result.
-       *
-       * @returns The serialized canonical JSON or undefined if it cannot be serialized.
-       */
       canonicalUnfilteredJson() {
         if (!this.valid) {
           return void 0;
@@ -19747,15 +19675,7 @@ var require_cjs = __commonJS({
     };
     Context.UserKind = DEFAULT_KIND;
     var protectedAttributes = ["key", "kind", "_meta", "anonymous"].map((str) => new AttributeReference(str, true));
-    var legacyTopLevelCopyAttributes = [
-      "name",
-      "ip",
-      "firstName",
-      "lastName",
-      "email",
-      "avatar",
-      "country"
-    ];
+    var legacyTopLevelCopyAttributes = ["name", "ip", "firstName", "lastName", "email", "avatar", "country"];
     function compare(a, b) {
       return a.depth === b.length && b.every((value, index2) => value === a.getComponent(index2));
     }
@@ -19797,7 +19717,10 @@ var require_cjs = __commonJS({
           excluded.push(redactRef.redactionName);
         }
       }
-      return { cloned, excluded: excluded.sort() };
+      return {
+        cloned,
+        excluded: excluded.sort()
+      };
     }
     var ContextFilter = class {
       constructor(_allAttributesPrivate, _privateAttributes) {
@@ -19863,23 +19786,9 @@ var require_cjs = __commonJS({
       _jitter(computedDelayMillis) {
         return computedDelayMillis - Math.trunc(this._random() * JITTER_RATIO * computedDelayMillis);
       }
-      /**
-       * This function should be called when a connection attempt is successful.
-       *
-       * @param timeStampMs The time of the success. Used primarily for testing, when not provided
-       * the current time is used.
-       */
       success(timeStampMs = Date.now()) {
         this._activeSince = timeStampMs;
       }
-      /**
-       * This function should be called when a connection fails. It returns the a delay, in
-       * milliseconds, after which a reconnection attempt should be made.
-       *
-       * @param timeStampMs The time of the success. Used primarily for testing, when not provided
-       * the current time is used.
-       * @returns The delay before the next connection attempt.
-       */
       fail(timeStampMs = Date.now()) {
         if (this._activeSince !== void 0 && timeStampMs - this._activeSince > this._retryResetIntervalMillis) {
           this._retryCount = 0;
@@ -19920,18 +19829,11 @@ var require_cjs = __commonJS({
       DataSourceState2[DataSourceState2["Closed"] = 3] = "Closed";
     })(DataSourceState || (DataSourceState = {}));
     var DataSourceList = class {
-      /**
-       * @param circular whether to loop off the end of the list back to the start
-       * @param initialList of content
-       */
       constructor(circular, initialList) {
         this._list = initialList ? [...initialList] : [];
         this._circular = circular;
         this._pos = 0;
       }
-      /**
-       * Returns the current head and then iterates.
-       */
       next() {
         if (this._list.length <= 0 || this._pos >= this._list.length) {
           return void 0;
@@ -19944,21 +19846,10 @@ var require_cjs = __commonJS({
         }
         return result;
       }
-      /**
-       * Replaces all elements with the provided list and resets the position of head to the start.
-       *
-       * @param input that will replace existing list
-       */
       replace(input) {
         this._list = [...input];
         this._pos = 0;
       }
-      /**
-       * Removes the provided element from the list. If the removed element was the head, head moves to next. Consider head may be undefined if list is empty after removal.
-       *
-       * @param element to remove
-       * @returns true if element was removed
-       */
       remove(element) {
         const index2 = this._list.indexOf(element);
         if (index2 < 0) {
@@ -19975,27 +19866,15 @@ var require_cjs = __commonJS({
         }
         return true;
       }
-      /**
-       * Reset the head position to the start of the list.
-       */
       reset() {
         this._pos = 0;
       }
-      /**
-       * @returns the current head position in the list, 0 indexed.
-       */
       pos() {
         return this._pos;
       }
-      /**
-       * @returns the current length of the list
-       */
       length() {
         return this._list.length;
       }
-      /**
-       * Clears the list and resets head.
-       */
       clear() {
         this._list = [];
         this._pos = 0;
@@ -20037,14 +19916,6 @@ var require_cjs = __commonJS({
     var DEFAULT_FALLBACK_TIME_MS = 2 * 60 * 1e3;
     var DEFAULT_RECOVERY_TIME_MS = 5 * 60 * 1e3;
     var CompositeDataSource = class {
-      /**
-       * @param initializers factories to create {@link DataSystemInitializer}s, in priority order.
-       * @param synchronizers factories to create  {@link DataSystemSynchronizer}s, in priority order.
-       * @param fdv1Synchronizers factories to fallback to if we need to fallback to FDv1.
-       * @param _logger for logging
-       * @param _transitionConditions to control automated transition between datasources. Typically only used for testing.
-       * @param _backoff to control delay between transitions. Typically only used for testing.
-       */
       constructor(initializers, synchronizers, fdv1Synchronizers, _logger, _transitionConditions = {
         [DataSourceState.Valid]: {
           durationMS: DEFAULT_RECOVERY_TIME_MS,
@@ -20054,10 +19925,11 @@ var require_cjs = __commonJS({
           durationMS: DEFAULT_FALLBACK_TIME_MS,
           transition: "fallback"
         }
-      }, _backoff = new DefaultBackoff(1e3, 3e4)) {
+      }, _backoff = new DefaultBackoff(1e3, 3e4), _onInitializersExhausted) {
         this._logger = _logger;
         this._transitionConditions = _transitionConditions;
         this._backoff = _backoff;
+        this._onInitializersExhausted = _onInitializersExhausted;
         this._fdv1FallbackEngaged = false;
         this._stopped = true;
         this._cancelTokens = [];
@@ -20083,6 +19955,9 @@ var require_cjs = __commonJS({
         this._initFactories = new DataSourceList(false, initializers);
         this._syncFactories = new DataSourceList(true, synchronizers);
         this._fdv1Synchronizers = new DataSourceList(true, fdv1Synchronizers);
+      }
+      get initializing() {
+        return this._initPhaseActive;
       }
       async start(dataCallback, statusCallback, selectorGetter) {
         if (!this._stopped) {
@@ -20111,7 +19986,10 @@ var require_cjs = __commonJS({
                 this._syncFactories = this._fdv1Synchronizers;
                 sanitizedStatusCallback(statusToReport, err);
                 this._consumeCancelToken(cancelScheduledTransition);
-                transitionResolve({ transition: "switchToSync", err });
+                transitionResolve({
+                  transition: "switchToSync",
+                  err
+                });
               };
               const callbackHandler = new CallbackHandler((basis, data) => {
                 this._backoff.success();
@@ -20125,7 +20003,9 @@ var require_cjs = __commonJS({
                   callbackHandler.disable();
                   this._consumeCancelToken(cancelScheduledTransition);
                   sanitizedStatusCallback(DataSourceState.Interrupted);
-                  transitionResolve({ transition: "switchToSync" });
+                  transitionResolve({
+                    transition: "switchToSync"
+                  });
                 }
               }, (state, err) => {
                 this._logger?.debug(`CompositeDataSource received state ${state} from underlying data source.  Err is ${err}`);
@@ -20141,7 +20021,10 @@ var require_cjs = __commonJS({
                   }
                   sanitizedStatusCallback(state, err);
                   this._consumeCancelToken(cancelScheduledTransition);
-                  transitionResolve({ transition: "fallback", err });
+                  transitionResolve({
+                    transition: "fallback",
+                    err
+                  });
                 } else {
                   sanitizedStatusCallback(state);
                   if (state !== lastState) {
@@ -20156,7 +20039,9 @@ var require_cjs = __commonJS({
                         this._consumeCancelToken(cancel);
                         callbackHandler.disable();
                         sanitizedStatusCallback(DataSourceState.Interrupted);
-                        transitionResolve({ transition: condition.transition });
+                        transitionResolve({
+                          transition: condition.transition
+                        });
                       });
                     }
                   }
@@ -20173,10 +20058,7 @@ var require_cjs = __commonJS({
               });
             }
           });
-          let transitionRequest = await Promise.race([
-            internalTransitionPromise,
-            this._externalTransitionPromise
-          ]);
+          let transitionRequest = await Promise.race([internalTransitionPromise, this._externalTransitionPromise]);
           currentDS?.stop();
           const isInitialFDv1Engagement = transitionRequest.transition === "switchToSync" && transitionRequest.err instanceof LDFlagDeliveryFallbackError;
           if (transitionRequest.err && transitionRequest.transition !== "stop" && !isInitialFDv1Engagement) {
@@ -20187,10 +20069,7 @@ var require_cjs = __commonJS({
               this._consumeCancelToken(cancelDelay);
               return transitionRequest;
             });
-            transitionRequest = await Promise.race([
-              delayedTransition,
-              this._externalTransitionPromise
-            ]);
+            transitionRequest = await Promise.race([delayedTransition, this._externalTransitionPromise]);
             this._consumeCancelToken(cancelDelay);
           }
           lastTransition = transitionRequest.transition;
@@ -20204,7 +20083,9 @@ var require_cjs = __commonJS({
       async stop() {
         this._cancelTokens.forEach((cancel) => cancel());
         this._cancelTokens = [];
-        this._externalTransitionResolve?.({ transition: "stop" });
+        this._externalTransitionResolve?.({
+          transition: "stop"
+        });
       }
       _reset() {
         this._stopped = true;
@@ -20217,11 +20098,6 @@ var require_cjs = __commonJS({
           this._externalTransitionResolve = tr;
         });
       }
-      /**
-       * Determines the next datasource and returns that datasource as well as a closure to cull the
-       * datasource from the datasource lists. One example where the cull closure is invoked is if the
-       * datasource has an unrecoverable error.
-       */
       _pickDataSource(transition) {
         let factory2;
         let isPrimary;
@@ -20247,6 +20123,7 @@ var require_cjs = __commonJS({
           default:
             if (this._initPhaseActive && this._initFactories.pos() >= this._initFactories.length()) {
               this._initPhaseActive = false;
+              this._onInitializersExhausted?.();
               this._syncFactories.reset();
             }
             if (this._initPhaseActive) {
@@ -20259,7 +20136,11 @@ var require_cjs = __commonJS({
             break;
         }
         if (!factory2) {
-          return { dataSource: void 0, isPrimary, cullDSFactory: void 0 };
+          return {
+            dataSource: void 0,
+            isPrimary,
+            cullDSFactory: void 0
+          };
         }
         return {
           dataSource: factory2(),
@@ -20271,10 +20152,6 @@ var require_cjs = __commonJS({
           }
         };
       }
-      /**
-       * @returns the transition condition for the provided data source state or undefined
-       * if there is no transition condition
-       */
       _lookupTransitionCondition(state, excludeRecover) {
         const condition = this._transitionConditions[state];
         if (excludeRecover && condition?.transition === "recover") {
@@ -20289,13 +20166,6 @@ var require_cjs = __commonJS({
           this._cancelTokens.splice(index2, 1);
         }
       }
-      /**
-       * This wrapper will ensure the following:
-       *
-       * Don't report DataSourceState.Initializing except as first status callback.
-       * Map underlying DataSourceState.Closed to interrupted.
-       * Don't report the same status and error twice in a row.
-       */
       _wrapStatusCallbackWithSanitizer(statusCallback) {
         let alreadyReportedInitializing = false;
         let lastStatus;
@@ -20327,14 +20197,210 @@ var require_cjs = __commonJS({
       DataSourceErrorKind["ErrorResponse"] = "ERROR_RESPONSE";
       DataSourceErrorKind["InvalidData"] = "INVALID_DATA";
     })(exports.DataSourceErrorKind || (exports.DataSourceErrorKind = {}));
-    function defaultClock() {
-      const perf = globalThis?.performance;
-      if (perf && typeof perf.now === "function") {
-        return () => perf.now();
+    var LDUnexpectedResponseError = class extends Error {
+      constructor(message) {
+        super(message);
+        this.name = "LaunchDarklyUnexpectedResponseError";
       }
-      return () => Date.now();
+    };
+    var LDClientError = class extends Error {
+      constructor(message) {
+        super(message);
+        this.name = "LaunchDarklyClientError";
+      }
+    };
+    var LDTimeoutError = class extends Error {
+      constructor(message) {
+        super(message);
+        this.name = "LaunchDarklyTimeoutError";
+      }
+    };
+    var NORMAL_4XX_STATUSES = [400, 408, 429];
+    function classifyHttpStatus(status) {
+      if (status >= 400 && status < 500 && !NORMAL_4XX_STATUSES.includes(status)) {
+        return "unexpected";
+      }
+      return "normal";
     }
-    function createAfterHealthyFor(healthyForMs, clock = defaultClock()) {
+    function classifyTransportFailure() {
+      return "normal";
+    }
+    function isHttpRecoverable(status) {
+      return classifyHttpStatus(status) === "normal";
+    }
+    function isHttpLocallyRecoverable(status) {
+      if (status === 413) {
+        return true;
+      }
+      return isHttpRecoverable(status);
+    }
+    function cancelableTimedPromise(t, taskName) {
+      let timeout;
+      let resolve;
+      const promise = new Promise((_res, reject) => {
+        resolve = _res;
+        timeout = setTimeout(() => {
+          const e = `${taskName} timed out after ${t} seconds.`;
+          reject(new LDTimeoutError(e));
+        }, t * 1e3);
+      });
+      return {
+        promise,
+        cancel: () => {
+          resolve();
+          clearTimeout(timeout);
+        }
+      };
+    }
+    function clone(obj) {
+      if (obj === void 0 || obj === null) {
+        return obj;
+      }
+      return JSON.parse(JSON.stringify(obj));
+    }
+    function secondsToMillis(sec) {
+      return Math.trunc(sec * 1e3);
+    }
+    var debounce = (fn, delayMs = 5e3) => {
+      let timer;
+      return (...args) => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          fn(...args);
+        }, delayMs);
+      };
+    };
+    var isEmptyObject2 = (obj) => JSON.stringify(obj) === "{}";
+    var deepCompact = (obj, ignoreKeys) => {
+      if (!obj) {
+        return obj;
+      }
+      return Object.entries(obj).reduce((acc, [key, value]) => {
+        if (Boolean(value) && !isEmptyObject2(value) && !ignoreKeys?.includes(key)) {
+          acc[key] = typeof value === "object" ? deepCompact(value, ignoreKeys) : value;
+        }
+        return acc;
+      }, {});
+    };
+    function safeString(value) {
+      try {
+        return String(value);
+      } catch {
+        try {
+          return Object.prototype.toString.call(value);
+        } catch {
+          return "[unprintable value]";
+        }
+      }
+    }
+    function errorMessage(err) {
+      let message = err;
+      try {
+        if (err !== null && typeof err === "object" && typeof err.message === "string") {
+          message = err.message;
+        }
+      } catch {
+      }
+      return safeString(message);
+    }
+    function fastDeepEqual(a, b) {
+      if (a === b) return true;
+      if (a && b && typeof a == "object" && typeof b == "object") {
+        if (a.constructor !== b.constructor) return false;
+        var length, i, keys;
+        if (Array.isArray(a)) {
+          length = a.length;
+          if (length != b.length) return false;
+          for (i = length; i-- !== 0; ) if (!fastDeepEqual(a[i], b[i])) return false;
+          return true;
+        }
+        if (a instanceof Map && b instanceof Map) {
+          if (a.size !== b.size) return false;
+          for (i of a.entries()) if (!b.has(i[0])) return false;
+          for (i of a.entries()) if (!fastDeepEqual(i[1], b.get(i[0]))) return false;
+          return true;
+        }
+        if (a instanceof Set && b instanceof Set) {
+          if (a.size !== b.size) return false;
+          for (i of a.entries()) if (!b.has(i[0])) return false;
+          return true;
+        }
+        if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
+          length = a.length;
+          if (length != b.length) return false;
+          for (i = length; i-- !== 0; ) {
+            if (a[i] !== b[i]) return false;
+          }
+          return true;
+        }
+        if (a.constructor === RegExp) return a.source === b.source && a.flags === b.flags;
+        if (a.valueOf !== Object.prototype.valueOf) return a.valueOf() === b.valueOf();
+        if (a.toString !== Object.prototype.toString) return a.toString() === b.toString();
+        keys = Object.keys(a);
+        length = keys.length;
+        if (length !== Object.keys(b).length) return false;
+        for (i = length; i-- !== 0; ) if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
+        for (i = length; i-- !== 0; ) {
+          var key = keys[i];
+          if (!fastDeepEqual(a[key], b[key])) return false;
+        }
+        return true;
+      }
+      return a !== a && b !== b;
+    }
+    function defaultHeaders(sdkKey, info2, tags, includeAuthorizationHeader = true, userAgentHeaderName = "user-agent", instanceId) {
+      const { userAgentBase, version, wrapperName, wrapperVersion } = info2.sdkData();
+      const headers = {
+        [userAgentHeaderName]: `${userAgentBase ?? "NodeJSClient"}/${version}`
+      };
+      if (includeAuthorizationHeader) {
+        headers.authorization = sdkKey;
+      }
+      if (wrapperName) {
+        headers["x-launchdarkly-wrapper"] = wrapperVersion ? `${wrapperName}/${wrapperVersion}` : wrapperName;
+      }
+      if (tags?.value) {
+        headers["x-launchdarkly-tags"] = tags.value;
+      }
+      if (instanceId) {
+        headers["x-launchdarkly-instance-id"] = instanceId;
+      }
+      return headers;
+    }
+    function httpErrorMessage(err, context, retryMessage) {
+      let desc;
+      if (err.status) {
+        desc = `error ${err.status}${err.status === 401 ? " (invalid SDK key)" : ""}`;
+      } else {
+        desc = `I/O error (${err.message || "unknown error"})`;
+      }
+      const action = retryMessage ?? "giving up permanently";
+      return `Received ${desc} for ${context} - ${action}`;
+    }
+    function shouldRetry({ status }) {
+      return status ? isHttpRecoverable(status) : true;
+    }
+    var base64UrlEncode = (s, encoding) => encoding.btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    var noop2 = () => {
+    };
+    var sleep = async (delayMillis = 1e3) => new Promise((resolve) => {
+      setTimeout(resolve, delayMillis);
+    });
+    var useWallClock;
+    function monotonicNow() {
+      if (useWallClock === void 0) {
+        const perf = globalThis?.performance;
+        useWallClock = !(perf && typeof perf.now === "function");
+      }
+      return useWallClock ? Date.now() : globalThis.performance.now();
+    }
+    var timedPromise = (t, taskName) => new Promise((_res, reject) => {
+      setTimeout(() => {
+        const e = `${taskName} timed out after ${t} seconds.`;
+        reject(new LDTimeoutError(e));
+      }, t * 1e3);
+    });
+    function createAfterHealthyFor(healthyForMs, clock = monotonicNow) {
       let healthySinceMs;
       return {
         noteHealthy() {
@@ -20477,7 +20543,7 @@ var require_cjs = __commonJS({
       LDDeliveryStatus2[LDDeliveryStatus2["Failed"] = 1] = "Failed";
       LDDeliveryStatus2[LDDeliveryStatus2["FailedAndMustShutDown"] = 2] = "FailedAndMustShutDown";
     })(LDDeliveryStatus || (LDDeliveryStatus = {}));
-    var index$1 = /* @__PURE__ */ Object.freeze({
+    var index$1 = Object.freeze({
       __proto__: null,
       get DataSourceState() {
         return DataSourceState;
@@ -20548,13 +20614,13 @@ var require_cjs = __commonJS({
       f: (val) => toFloat(val),
       j: (val) => tryStringify(val),
       o: (val) => tryStringify(val),
-      // eslint-disable-next-line @typescript-eslint/naming-convention
       O: (val) => tryStringify(val),
       c: () => ""
     };
     function format(...args) {
-      const formatString = args.shift();
+      const formatString = args[0];
       if (TypeValidators.String.is(formatString)) {
+        args.shift();
         let out = "";
         let i = 0;
         while (i < formatString.length) {
@@ -20601,11 +20667,6 @@ var require_cjs = __commonJS({
     })(LogPriority || (LogPriority = {}));
     var LEVEL_NAMES = ["debug", "info", "warn", "error", "none"];
     var BasicLogger = class _BasicLogger {
-      /**
-       * This should only be used as a default fallback and not as a convenient
-       * solution. In most cases you should construct a new instance with the
-       * appropriate options for your specific needs.
-       */
       static get() {
         return new _BasicLogger({});
       }
@@ -20682,12 +20743,6 @@ var require_cjs = __commonJS({
       debug: TypeValidators.Function
     };
     var SafeLogger = class {
-      /**
-       * Construct a safe logger with the specified logger.
-       * @param logger The logger to use.
-       * @param fallback A fallback logger to use in case an issue is  encountered using
-       * the provided logger.
-       */
       constructor(logger, fallback) {
         Object.entries(loggerRequirements).forEach(([level, validator]) => {
           if (!validator.is(logger[level])) {
@@ -20720,7 +20775,6 @@ var require_cjs = __commonJS({
     var createSafeLogger = (logger) => {
       const basicLogger = new BasicLogger({
         level: "info",
-        // eslint-disable-next-line no-console
         destination: console.error,
         formatter: format
       });
@@ -20758,11 +20812,19 @@ var require_cjs = __commonJS({
       is: (u, name) => {
         if (regexValidator.is(u)) {
           if (u.length > 64) {
-            return { valid: false, message: OptionMessages.tagValueTooLong(name) };
+            return {
+              valid: false,
+              message: OptionMessages.tagValueTooLong(name)
+            };
           }
-          return { valid: true };
+          return {
+            valid: true
+          };
         }
-        return { valid: false, message: OptionMessages.invalidTagValue(name) };
+        return {
+          valid: false,
+          message: OptionMessages.invalidTagValue(name)
+        };
       }
     };
     var ApplicationTags = class {
@@ -20798,6 +20860,8 @@ var require_cjs = __commonJS({
           logger: configuration.logger,
           offline: configuration.offline,
           serviceEndpoints: configuration.serviceEndpoints,
+          eventCompressionV2: configuration.eventCompressionV2,
+          retryWithoutCompression: configuration.retryWithoutCompression,
           sdkKey
         };
       }
@@ -20831,7 +20895,10 @@ var require_cjs = __commonJS({
       const canonicalizedPath = canonicalizePath(path);
       const combinedParameters = [...parameters];
       if (endpoints.payloadFilterKey) {
-        combinedParameters.push({ key: "filter", value: endpoints.payloadFilterKey });
+        combinedParameters.push({
+          key: "filter",
+          value: endpoints.payloadFilterKey
+        });
       }
       return getWithParams(`${endpoints.streaming}/${canonicalizedPath}`, combinedParameters);
     }
@@ -20839,7 +20906,10 @@ var require_cjs = __commonJS({
       const canonicalizedPath = canonicalizePath(path);
       const combinedParameters = [...parameters];
       if (endpoints.payloadFilterKey) {
-        combinedParameters.push({ key: "filter", value: endpoints.payloadFilterKey });
+        combinedParameters.push({
+          key: "filter",
+          value: endpoints.payloadFilterKey
+        });
       }
       return getWithParams(`${endpoints.polling}/${canonicalizedPath}`, combinedParameters);
     }
@@ -20847,202 +20917,6 @@ var require_cjs = __commonJS({
       const canonicalizedPath = canonicalizePath(path);
       return getWithParams(`${endpoints.events}/${canonicalizedPath}`, parameters);
     }
-    var LDUnexpectedResponseError = class extends Error {
-      constructor(message) {
-        super(message);
-        this.name = "LaunchDarklyUnexpectedResponseError";
-      }
-    };
-    var LDClientError = class extends Error {
-      constructor(message) {
-        super(message);
-        this.name = "LaunchDarklyClientError";
-      }
-    };
-    var LDTimeoutError = class extends Error {
-      constructor(message) {
-        super(message);
-        this.name = "LaunchDarklyTimeoutError";
-      }
-    };
-    var NORMAL_4XX_STATUSES = [400, 408, 429];
-    function classifyHttpStatus(status) {
-      if (status >= 400 && status < 500 && !NORMAL_4XX_STATUSES.includes(status)) {
-        return "unexpected";
-      }
-      return "normal";
-    }
-    function classifyTransportFailure() {
-      return "normal";
-    }
-    function isHttpRecoverable(status) {
-      return classifyHttpStatus(status) === "normal";
-    }
-    function isHttpLocallyRecoverable(status) {
-      if (status === 413) {
-        return true;
-      }
-      return isHttpRecoverable(status);
-    }
-    function cancelableTimedPromise(t, taskName) {
-      let timeout;
-      let resolve;
-      const promise = new Promise((_res, reject) => {
-        resolve = _res;
-        timeout = setTimeout(() => {
-          const e = `${taskName} timed out after ${t} seconds.`;
-          reject(new LDTimeoutError(e));
-        }, t * 1e3);
-      });
-      return {
-        promise,
-        cancel: () => {
-          resolve();
-          clearTimeout(timeout);
-        }
-      };
-    }
-    function clone(obj) {
-      if (obj === void 0 || obj === null) {
-        return obj;
-      }
-      return JSON.parse(JSON.stringify(obj));
-    }
-    function secondsToMillis(sec) {
-      return Math.trunc(sec * 1e3);
-    }
-    var debounce = (fn, delayMs = 5e3) => {
-      let timer;
-      return (...args) => {
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          fn(...args);
-        }, delayMs);
-      };
-    };
-    var isEmptyObject2 = (obj) => JSON.stringify(obj) === "{}";
-    var deepCompact = (obj, ignoreKeys) => {
-      if (!obj) {
-        return obj;
-      }
-      return Object.entries(obj).reduce((acc, [key, value]) => {
-        if (Boolean(value) && !isEmptyObject2(value) && !ignoreKeys?.includes(key)) {
-          acc[key] = typeof value === "object" ? deepCompact(value, ignoreKeys) : value;
-        }
-        return acc;
-      }, {});
-    };
-    function fastDeepEqual(a, b) {
-      if (a === b)
-        return true;
-      if (a && b && typeof a == "object" && typeof b == "object") {
-        if (a.constructor !== b.constructor)
-          return false;
-        var length, i, keys;
-        if (Array.isArray(a)) {
-          length = a.length;
-          if (length != b.length)
-            return false;
-          for (i = length; i-- !== 0; )
-            if (!fastDeepEqual(a[i], b[i]))
-              return false;
-          return true;
-        }
-        if (a instanceof Map && b instanceof Map) {
-          if (a.size !== b.size)
-            return false;
-          for (i of a.entries())
-            if (!b.has(i[0]))
-              return false;
-          for (i of a.entries())
-            if (!fastDeepEqual(i[1], b.get(i[0])))
-              return false;
-          return true;
-        }
-        if (a instanceof Set && b instanceof Set) {
-          if (a.size !== b.size)
-            return false;
-          for (i of a.entries())
-            if (!b.has(i[0]))
-              return false;
-          return true;
-        }
-        if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
-          length = a.length;
-          if (length != b.length)
-            return false;
-          for (i = length; i-- !== 0; ) {
-            if (a[i] !== b[i])
-              return false;
-          }
-          return true;
-        }
-        if (a.constructor === RegExp)
-          return a.source === b.source && a.flags === b.flags;
-        if (a.valueOf !== Object.prototype.valueOf)
-          return a.valueOf() === b.valueOf();
-        if (a.toString !== Object.prototype.toString)
-          return a.toString() === b.toString();
-        keys = Object.keys(a);
-        length = keys.length;
-        if (length !== Object.keys(b).length)
-          return false;
-        for (i = length; i-- !== 0; )
-          if (!Object.prototype.hasOwnProperty.call(b, keys[i]))
-            return false;
-        for (i = length; i-- !== 0; ) {
-          var key = keys[i];
-          if (!fastDeepEqual(a[key], b[key]))
-            return false;
-        }
-        return true;
-      }
-      return a !== a && b !== b;
-    }
-    function defaultHeaders(sdkKey, info2, tags, includeAuthorizationHeader = true, userAgentHeaderName = "user-agent", instanceId) {
-      const { userAgentBase, version, wrapperName, wrapperVersion } = info2.sdkData();
-      const headers = {
-        [userAgentHeaderName]: `${userAgentBase ?? "NodeJSClient"}/${version}`
-      };
-      if (includeAuthorizationHeader) {
-        headers.authorization = sdkKey;
-      }
-      if (wrapperName) {
-        headers["x-launchdarkly-wrapper"] = wrapperVersion ? `${wrapperName}/${wrapperVersion}` : wrapperName;
-      }
-      if (tags?.value) {
-        headers["x-launchdarkly-tags"] = tags.value;
-      }
-      if (instanceId) {
-        headers["x-launchdarkly-instance-id"] = instanceId;
-      }
-      return headers;
-    }
-    function httpErrorMessage(err, context, retryMessage) {
-      let desc;
-      if (err.status) {
-        desc = `error ${err.status}${err.status === 401 ? " (invalid SDK key)" : ""}`;
-      } else {
-        desc = `I/O error (${err.message || "unknown error"})`;
-      }
-      const action = retryMessage ?? "giving up permanently";
-      return `Received ${desc} for ${context} - ${action}`;
-    }
-    function shouldRetry({ status }) {
-      return status ? isHttpRecoverable(status) : true;
-    }
-    var base64UrlEncode = (s, encoding) => encoding.btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    var noop2 = () => {
-    };
-    var sleep = async (delayMillis = 1e3) => new Promise((resolve) => {
-      setTimeout(resolve, delayMillis);
-    });
-    var timedPromise = (t, taskName) => new Promise((_res, reject) => {
-      setTimeout(() => {
-        const e = `${taskName} timed out after ${t} seconds.`;
-        reject(new LDTimeoutError(e));
-      }, t * 1e3);
-    });
     var DiagnosticsManager = class {
       constructor(sdkKey, _platform, _diagnosticInitConfig) {
         this._platform = _platform;
@@ -21055,10 +20929,6 @@ var require_cjs = __commonJS({
           sdkKeySuffix: sdkKey.length > 6 ? sdkKey.substring(sdkKey.length - 6) : sdkKey
         };
       }
-      /**
-       * Creates the initial event that is sent by the event processor when the SDK starts up. This will
-       * not be repeated during the lifetime of the SDK client.
-       */
       createInitEvent() {
         const sdkData = this._platform.info.sdkData();
         const platformData = this._platform.info.platformData();
@@ -21077,26 +20947,14 @@ var require_cjs = __commonJS({
           }
         };
       }
-      /**
-       * Records a stream connection attempt (called by the stream processor).
-       *
-       * @param timestamp Time of the *beginning* of the connection attempt.
-       * @param failed True if the connection failed, or we got a read timeout before receiving a "put".
-       * @param durationMillis Elapsed time between starting timestamp and when we either gave up/lost
-       * the connection or received a successful "put".
-       */
       recordStreamInit(timestamp, failed, durationMillis) {
-        const item = { timestamp, failed, durationMillis };
+        const item = {
+          timestamp,
+          failed,
+          durationMillis
+        };
         this._streamInits.push(item);
       }
-      /**
-       * Creates a periodic event containing time-dependent stats, and resets the state of the manager
-       * with regard to those stats.
-       *
-       * Note: the reason droppedEvents, deduplicatedUsers, and eventsInLastBatch are passed into this
-       * function, instead of being properties of the DiagnosticsManager, is that the event processor is
-       * the one who's calling this function and is also the one who's tracking those stats.
-       */
       createStatsEventAndReset(droppedEvents, deduplicatedUsers, eventsInLastBatch) {
         const currentTime = Date.now();
         const evt = {
@@ -21129,18 +20987,24 @@ var require_cjs = __commonJS({
       }
     };
     ClientMessages.MissingContextKeyNoEvent = "Context was unspecified or had no key; event will not be sent";
+    var KEEPALIVE_BODY_LIMIT = 64 * 1024;
     var EventSender = class {
       constructor(clientContext, baseHeaders) {
         const { basicConfiguration, platform: platform2 } = clientContext;
         const { serviceEndpoints: { analyticsEventPath, diagnosticEventPath } } = basicConfiguration;
-        const { crypto: crypto3, requests } = platform2;
-        this._defaultHeaders = { ...baseHeaders };
+        const { compression, crypto: crypto3, requests } = platform2;
+        this._defaultHeaders = {
+          ...baseHeaders
+        };
         this._eventsUri = getEventsUri(basicConfiguration.serviceEndpoints, analyticsEventPath, []);
         this._diagnosticEventsUri = getEventsUri(basicConfiguration.serviceEndpoints, diagnosticEventPath, []);
         this._requests = requests;
         this._crypto = crypto3;
+        this._compression = compression;
+        this._eventCompressionV2 = basicConfiguration.eventCompressionV2 ?? false;
+        this._retryWithoutCompression = basicConfiguration.retryWithoutCompression ?? false;
       }
-      async _tryPostingEvents(events, uri, payloadId, canRetry) {
+      async _tryPostingEvents(events, uri, payloadId, canRetry, afterTransportError = false) {
         const tryRes = {
           status: LDDeliveryStatus.Succeeded
         };
@@ -21153,15 +21017,30 @@ var require_cjs = __commonJS({
           headers["x-launchDarkly-event-schema"] = "4";
         }
         let error2;
+        let transportError = false;
         try {
+          const json = JSON.stringify(events);
+          let body = json;
+          let compressBodyIfPossible = true;
+          const skipCompression = !canRetry && this._retryWithoutCompression && afterTransportError;
+          if (!skipCompression && this._compression && this._eventCompressionV2) {
+            try {
+              const compressed = await this._compression.gzip?.(json);
+              if (compressed) {
+                body = compressed;
+                compressBodyIfPossible = false;
+                headers["content-encoding"] = "gzip";
+              }
+            } catch {
+            }
+          }
+          const bodySize = typeof body === "string" ? body.length : body.byteLength;
           const { status, headers: resHeaders } = await this._requests.fetch(uri, {
             headers,
-            body: JSON.stringify(events),
-            compressBodyIfPossible: true,
+            body,
+            compressBodyIfPossible,
             method: "POST",
-            // When sending events from browser environments the request should be completed even
-            // if the user is navigating away from the page.
-            keepalive: true
+            keepalive: canRetry && bodySize <= KEEPALIVE_BODY_LIMIT
           });
           const serverDate = Date.parse(resHeaders.get("date") || "");
           if (serverDate) {
@@ -21170,7 +21049,10 @@ var require_cjs = __commonJS({
           if (status <= 204) {
             return tryRes;
           }
-          error2 = new LDUnexpectedResponseError(httpErrorMessage({ status, message: "some events were dropped" }, "event posting"));
+          error2 = new LDUnexpectedResponseError(httpErrorMessage({
+            status,
+            message: "some events were dropped"
+          }, "event posting"));
           if (!isHttpRecoverable(status)) {
             if (!isHttpLocallyRecoverable(status)) {
               tryRes.status = LDDeliveryStatus.FailedAndMustShutDown;
@@ -21182,6 +21064,7 @@ var require_cjs = __commonJS({
           }
         } catch (err) {
           error2 = err;
+          transportError = true;
         }
         if (error2 && !canRetry) {
           tryRes.status = LDDeliveryStatus.Failed;
@@ -21189,7 +21072,7 @@ var require_cjs = __commonJS({
           return tryRes;
         }
         await sleep();
-        return this._tryPostingEvents(events, this._eventsUri, payloadId, false);
+        return this._tryPostingEvents(events, uri, payloadId, false, transportError);
       }
       async sendEventData(type, data) {
         const payloadId = type === LDEventType.AnalyticsEvents ? this._crypto.randomUUID() : void 0;
@@ -21207,12 +21090,13 @@ var require_cjs = __commonJS({
       return u.kind === "migration_op";
     }
     var SummaryCounter = class {
-      constructor(count, key, value, defValue, version, variation) {
+      constructor(count, key, value, defValue, version, variation, overrideAffected) {
         this.count = count;
         this.key = key;
         this.value = value;
         this.version = version;
         this.variation = variation;
+        this.overrideAffected = overrideAffected;
         this.default = defValue;
       }
       increment() {
@@ -21220,7 +21104,7 @@ var require_cjs = __commonJS({
       }
     };
     function counterKey(event) {
-      return `${event.key}:${event.variation !== null && event.variation !== void 0 ? event.variation : ""}:${event.version !== null && event.version !== void 0 ? event.version : ""}`;
+      return `${event.key}:${event.variation !== null && event.variation !== void 0 ? event.variation : ""}:${event.version !== null && event.version !== void 0 ? event.version : ""}:${event.overrideAffected ? "overrideAffected" : ""}`;
     }
     var EventSummarizer = class {
       constructor(_singleContext = false, _contextFilter) {
@@ -21228,8 +21112,8 @@ var require_cjs = __commonJS({
         this._contextFilter = _contextFilter;
         this._startDate = 0;
         this._endDate = 0;
-        this._counters = {};
-        this._contextKinds = {};
+        this._counters = /* @__PURE__ */ new Map();
+        this._contextKinds = /* @__PURE__ */ new Map();
       }
       summarizeEvent(event) {
         if (isFeature(event) && !event.excludeFromSummaries) {
@@ -21237,17 +21121,17 @@ var require_cjs = __commonJS({
             this._context = event.context;
           }
           const countKey = counterKey(event);
-          const counter = this._counters[countKey];
-          let kinds = this._contextKinds[event.key];
+          const counter = this._counters.get(countKey);
+          let kinds = this._contextKinds.get(event.key);
           if (!kinds) {
             kinds = /* @__PURE__ */ new Set();
-            this._contextKinds[event.key] = kinds;
+            this._contextKinds.set(event.key, kinds);
           }
           event.context.kinds.forEach((kind) => kinds.add(kind));
           if (counter) {
             counter.increment();
           } else {
-            this._counters[countKey] = new SummaryCounter(1, event.key, event.value, event.default, event.version, event.variation);
+            this._counters.set(countKey, new SummaryCounter(1, event.key, event.value, event.default, event.version, event.variation, event.overrideAffected));
           }
           if (this._startDate === 0 || event.creationDate < this._startDate) {
             this._startDate = event.creationDate;
@@ -21258,13 +21142,13 @@ var require_cjs = __commonJS({
         }
       }
       getSummary() {
-        const features = Object.values(this._counters).reduce((acc, counter) => {
+        const features = [...this._counters.values()].reduce((acc, counter) => {
           let flagSummary = acc[counter.key];
           if (!flagSummary) {
             flagSummary = {
               default: counter.default,
               counters: [],
-              contextKinds: [...this._contextKinds[counter.key]]
+              contextKinds: [...this._contextKinds.get(counter.key) ?? []]
             };
             acc[counter.key] = flagSummary;
           }
@@ -21280,9 +21164,12 @@ var require_cjs = __commonJS({
           } else {
             counterOut.unknown = true;
           }
+          if (counter.overrideAffected) {
+            counterOut.overrideAffected = true;
+          }
           flagSummary.counters.push(counterOut);
           return acc;
-        }, {});
+        }, /* @__PURE__ */ Object.create(null));
         const event = {
           startDate: this._startDate,
           endDate: this._endDate,
@@ -21296,8 +21183,8 @@ var require_cjs = __commonJS({
       _clearSummary() {
         this._startDate = 0;
         this._endDate = 0;
-        this._counters = {};
-        this._contextKinds = {};
+        this._counters = /* @__PURE__ */ new Map();
+        this._contextKinds = /* @__PURE__ */ new Map();
       }
     };
     var LDInvalidSDKKeyError = class extends Error {
@@ -21456,8 +21343,9 @@ var require_cjs = __commonJS({
         }
         this._summarizer.summarizeEvent(inputEvent);
         const isFeatureEvent = isFeature(inputEvent);
-        const addFullEvent = isFeatureEvent && inputEvent.trackEvents || !isFeatureEvent;
-        const addDebugEvent = this._shouldDebugEvent(inputEvent);
+        const overrideAffected = isFeatureEvent && !!inputEvent.overrideAffected;
+        const addFullEvent = isFeatureEvent && inputEvent.trackEvents && !overrideAffected || !isFeatureEvent;
+        const addDebugEvent = !overrideAffected && this._shouldDebugEvent(inputEvent);
         const isIdentifyEvent = isIdentify(inputEvent);
         const shouldNotDeduplicate = this._contextDeduplicator?.processContext(inputEvent.context);
         if (!shouldNotDeduplicate) {
@@ -21510,7 +21398,6 @@ var require_cjs = __commonJS({
             return out;
           }
           case "index":
-          // Intentional fallthrough.
           case "identify": {
             const out = {
               kind: event.kind,
@@ -21610,7 +21497,7 @@ var require_cjs = __commonJS({
       }
     };
     var InputEvalEvent = class {
-      constructor(withReasons, context, key, value, defValue, version, variation, trackEvents, prereqOf, reason, debugEventsUntilDate, excludeFromSummaries, samplingRatio = 1) {
+      constructor(withReasons, context, key, value, defValue, version, variation, trackEvents, prereqOf, reason, debugEventsUntilDate, excludeFromSummaries, samplingRatio = 1, overrideAffected) {
         this.withReasons = withReasons;
         this.context = context;
         this.key = key;
@@ -21640,6 +21527,9 @@ var require_cjs = __commonJS({
         if (excludeFromSummaries !== void 0) {
           this.excludeFromSummaries = excludeFromSummaries;
         }
+        if (overrideAffected !== void 0) {
+          this.overrideAffected = overrideAffected;
+        }
       }
     };
     var InputIdentifyEvent = class {
@@ -21663,48 +21553,10 @@ var require_cjs = __commonJS({
         this._withReasons = _withReasons;
       }
       evalEvent(e) {
-        return new InputEvalEvent(
-          this._withReasons,
-          e.context,
-          e.flagKey,
-          e.value,
-          e.defaultVal,
-          e.version,
-          // Exclude null as a possibility.
-          e.variation ?? void 0,
-          e.trackEvents || e.addExperimentData,
-          e.prereqOfFlagKey,
-          this._withReasons || e.addExperimentData ? e.reason : void 0,
-          e.debugEventsUntilDate,
-          e.excludeFromSummaries,
-          e.samplingRatio
-        );
+        return new InputEvalEvent(this._withReasons, e.context, e.flagKey, e.value, e.defaultVal, e.version, e.variation ?? void 0, e.trackEvents || e.addExperimentData, e.prereqOfFlagKey, this._withReasons || e.addExperimentData ? e.reason : void 0, e.debugEventsUntilDate, e.excludeFromSummaries, e.samplingRatio, e.overrideAffected);
       }
       unknownFlagEvent(key, defVal, context) {
-        return new InputEvalEvent(
-          this._withReasons,
-          context,
-          key,
-          defVal,
-          defVal,
-          // This isn't ideal, but the purpose of the factory is to at least
-          // handle this situation.
-          void 0,
-          // version
-          void 0,
-          // variation index
-          void 0,
-          // track events
-          void 0,
-          // prereqOf
-          void 0,
-          // reason
-          void 0,
-          // debugEventsUntilDate
-          void 0,
-          // exclude from summaries
-          void 0
-        );
+        return new InputEvalEvent(this._withReasons, context, key, defVal, defVal, void 0, void 0, void 0, void 0, void 0, void 0, void 0, void 0);
       }
       identifyEvent(context) {
         return new InputIdentifyEvent(context, 1);
@@ -21713,27 +21565,46 @@ var require_cjs = __commonJS({
         return new InputCustomEvent(context, key, data ?? void 0, metricValue ?? void 0, samplingRatio);
       }
     };
+    var DEFAULT_FDV1_FALLBACK_TTL_MS = 60 * 60 * 1e3;
+    var DEFAULT_TTL_JITTER_RATIO = 0.5;
+    var DECIMAL_SECONDS_PATTERN = /^[+-]?(\d+(\.\d*)?|\.\d+)$/;
+    function resolveFallbackTtlMs(ttlSeconds, random = Math.random) {
+      const jitteredDefault = () => DEFAULT_FDV1_FALLBACK_TTL_MS - Math.trunc(random() * DEFAULT_TTL_JITTER_RATIO * DEFAULT_FDV1_FALLBACK_TTL_MS);
+      if (ttlSeconds === void 0 || !Number.isFinite(ttlSeconds)) {
+        return jitteredDefault();
+      }
+      const ttlMs = ttlSeconds * 1e3;
+      if (ttlMs < 1 || ttlMs > DEFAULT_FDV1_FALLBACK_TTL_MS) {
+        return jitteredDefault();
+      }
+      return Math.trunc(ttlMs);
+    }
     function readFallbackDirective(headers) {
       const fallback = headers.get("x-ld-fd-fallback");
       if (fallback === null || fallback.toLowerCase() !== "true") {
-        return { fdv1Fallback: false };
+        return {
+          fdv1Fallback: false
+        };
       }
       const raw = headers.get("x-ld-fd-fallback-ttl");
-      if (raw === null) {
-        return { fdv1Fallback: true };
-      }
-      const seconds = parseInt(raw, 10);
-      if (Number.isNaN(seconds)) {
-        return { fdv1Fallback: true };
-      }
-      return { fdv1Fallback: true, fdv1FallbackTtlMs: Math.max(0, seconds) * 1e3 };
+      const seconds = raw !== null && DECIMAL_SECONDS_PATTERN.test(raw) ? parseFloat(raw) : void 0;
+      return {
+        fdv1Fallback: true,
+        fdv1FallbackTtlMs: resolveFallbackTtlMs(seconds)
+      };
     }
     function readGoodbyeFallbackDirective(data) {
       const rawTtl = data?.protocolFallbackTTL;
-      if (typeof rawTtl !== "number" || !Number.isFinite(rawTtl)) {
-        return { fdv1Fallback: false };
+      if (rawTtl === void 0 || rawTtl === null) {
+        return {
+          fdv1Fallback: false
+        };
       }
-      return { fdv1Fallback: true, fdv1FallbackTtlMs: Math.max(0, rawTtl) * 1e3 };
+      const ttlSeconds = typeof rawTtl === "number" && Number.isFinite(rawTtl) ? rawTtl : void 0;
+      return {
+        fdv1Fallback: true,
+        fdv1FallbackTtlMs: resolveFallbackTtlMs(ttlSeconds)
+      };
     }
     var PAYLOAD_ID = "FDv1Fallback";
     function fdv1PayloadAdaptor(processor) {
@@ -21745,21 +21616,17 @@ var require_cjs = __commonJS({
           return this;
         },
         processFullTransfer(data) {
-          const events = [
-            {
-              event: "server-intent",
-              data: {
-                payloads: [
-                  {
-                    id: PAYLOAD_ID,
-                    target: 1,
-                    intentCode: "xfer-full",
-                    reason: "payload-missing"
-                  }
-                ]
-              }
+          const events = [{
+            event: "server-intent",
+            data: {
+              payloads: [{
+                id: PAYLOAD_ID,
+                target: 1,
+                intentCode: "xfer-full",
+                reason: "payload-missing"
+              }]
             }
-          ];
+          }];
           Object.entries(data?.flags || []).forEach(([key, flag]) => {
             events.push({
               event: "put-object",
@@ -21785,8 +21652,6 @@ var require_cjs = __commonJS({
           events.push({
             event: "payload-transferred",
             data: {
-              // IMPORTANT: the selector MUST be empty or "live" data synchronizers
-              // will not work as it would try to resume from a bogus state.
               state: this._selector,
               version: 1,
               id: PAYLOAD_ID
@@ -21796,11 +21661,16 @@ var require_cjs = __commonJS({
         }
       };
     }
-    var ACTION_NONE = { type: "none" };
+    var ACTION_NONE = {
+      type: "none"
+    };
     function createProtocolHandler(objProcessors, logger) {
       let protocolState = "inactive";
       let tempType = "partial";
       let tempUpdates = [];
+      function isSupportedKind(kind) {
+        return Object.prototype.hasOwnProperty.call(objProcessors, kind);
+      }
       function processObj(kind, jsonObj) {
         return objProcessors[kind]?.(jsonObj);
       }
@@ -21870,6 +21740,10 @@ var require_cjs = __commonJS({
           logger?.warn(`Ignoring put-object with missing fields: kind=${data.kind}, key=${data.key}, version=${data.version}`);
           return ACTION_NONE;
         }
+        if (!isSupportedKind(data.kind)) {
+          logger?.debug(`Ignoring put-object with unsupported kind: '${data.kind}'`);
+          return ACTION_NONE;
+        }
         const obj = processObj(data.kind, data.object);
         if (!obj) {
           logger?.warn(`Unable to process object for kind: '${data.kind}'`);
@@ -21890,6 +21764,10 @@ var require_cjs = __commonJS({
         }
         if (!data.kind || !data.key || isNullish(data.version)) {
           logger?.warn(`Ignoring delete-object with missing fields: kind=${data.kind}, key=${data.key}, version=${data.version}`);
+          return ACTION_NONE;
+        }
+        if (!isSupportedKind(data.kind)) {
+          logger?.debug(`Ignoring delete-object with unsupported kind: '${data.kind}'`);
           return ACTION_NONE;
         }
         tempUpdates.push({
@@ -21928,12 +21806,19 @@ var require_cjs = __commonJS({
       function processGoodbye(data) {
         logger?.info(`Goodbye was received from the LaunchDarkly connection with reason: ${data.reason}.`);
         resetAll();
-        return { type: "goodbye", reason: data.reason };
+        return {
+          type: "goodbye",
+          reason: data.reason
+        };
       }
       function processError(data) {
         logger?.info(`An issue was encountered receiving updates with reason: ${data.reason}.`);
         resetAfterError();
-        return { type: "serverError", id: data.payload_id, reason: data.reason };
+        return {
+          type: "serverError",
+          id: data.payload_id,
+          reason: data.reason
+        };
       }
       return {
         get state() {
@@ -22006,14 +21891,6 @@ var require_cjs = __commonJS({
       }
     };
     var PayloadStreamReader = class {
-      /**
-       * Creates a PayloadStreamReader
-       *
-       * @param eventStream event stream of FDv2 events
-       * @param _objProcessors defines object processors for each object kind.
-       * @param _errorHandler that will be called with parsing errors as they are encountered
-       * @param _logger for logging
-       */
       constructor(eventStream, _objProcessors, _errorHandler, _logger) {
         this._errorHandler = _errorHandler;
         this._logger = _logger;
@@ -22036,9 +21913,10 @@ var require_cjs = __commonJS({
           if (event?.data) {
             this._logger?.debug(`Received ${eventName} event.  Data is ${event.data}`);
             try {
-              this._payloadProcessor.processEvents([
-                { event: eventName, data: JSON.parse(event.data) }
-              ]);
+              this._payloadProcessor.processEvents([{
+                event: eventName,
+                data: JSON.parse(event.data)
+              }]);
             } catch {
               this._logger?.error(`Stream received data that was unable to be processed in "${eventName}" message`);
               this._logger?.debug(`Data follows: ${event.data}`);
@@ -22050,11 +21928,139 @@ var require_cjs = __commonJS({
         });
       }
     };
+    var MAX_STREAMING_REDIRECT_HOPS = 5;
+    function redirectTarget(headers, baseUrl) {
+      const raw = headers.location;
+      const value = Array.isArray(raw) ? raw[0] : raw;
+      if (typeof value !== "string" || value === "") {
+        return void 0;
+      }
+      try {
+        const resolved = new URL(value, baseUrl);
+        if (resolved.protocol !== "http:" && resolved.protocol !== "https:") {
+          return void 0;
+        }
+        return resolved.href;
+      } catch {
+        return void 0;
+      }
+    }
+    async function followStreamingRedirects(url2, doRequest) {
+      let currentUrl = url2;
+      let res = await doRequest(currentUrl);
+      let hops = 0;
+      while ((res.statusCode === 301 || res.statusCode === 307) && hops < MAX_STREAMING_REDIRECT_HOPS) {
+        const target = redirectTarget(res.headers, currentUrl);
+        if (target === void 0) {
+          return res;
+        }
+        hops += 1;
+        try {
+          res.destroy?.();
+        } catch {
+        }
+        currentUrl = target;
+        res = await doRequest(currentUrl);
+      }
+      return res;
+    }
+    function wrapRawHeaders(headers) {
+      const normalized = /* @__PURE__ */ new Map();
+      Object.keys(headers).forEach((key) => {
+        const val = headers[key];
+        if (val !== void 0 && val !== null) {
+          const name = key.toLowerCase();
+          const joined = Array.isArray(val) ? val.join(", ") : val;
+          const existing = normalized.get(name);
+          normalized.set(name, existing === void 0 ? joined : `${existing}, ${joined}`);
+        }
+      });
+      return {
+        get: (name) => normalized.get(name.toLowerCase()) ?? null,
+        keys: () => normalized.keys(),
+        values: () => normalized.values(),
+        entries: () => normalized.entries(),
+        forEach: (callback) => {
+          normalized.forEach((value, key) => callback(value, key));
+        },
+        has: (name) => normalized.has(name.toLowerCase())
+      };
+    }
+    function createStreamingResponse(source) {
+      if (typeof source[Symbol.asyncIterator] !== "function") {
+        throw new TypeError("the streaming response source does not provide an async iterator");
+      }
+      const iterator2 = source[Symbol.asyncIterator]();
+      const cancel = async () => {
+        try {
+          source.destroy?.();
+        } catch {
+        }
+        try {
+          Promise.resolve(iterator2.return?.()).catch(() => {
+          });
+        } catch {
+        }
+      };
+      async function text() {
+        const decoder = new TextDecoder();
+        let result = "";
+        try {
+          let next = await iterator2.next();
+          while (!next.done) {
+            if (next.value !== void 0) {
+              try {
+                result += decoder.decode(next.value, {
+                  stream: true
+                });
+              } catch {
+                throw new TypeError("the source supplied a chunk that is not a BufferSource");
+              }
+            }
+            next = await iterator2.next();
+          }
+        } catch (err) {
+          cancel();
+          throw err;
+        }
+        return result + decoder.decode();
+      }
+      return {
+        headers: wrapRawHeaders(source.headers),
+        status: source.statusCode ?? 0,
+        statusText: source.statusMessage ?? "",
+        body: {
+          getReader: () => ({
+            read: async () => {
+              const next = await iterator2.next();
+              if (next.done) {
+                return {
+                  done: true
+                };
+              }
+              return {
+                done: false,
+                value: next.value
+              };
+            },
+            cancel
+          }),
+          cancel
+        },
+        text,
+        json: async () => JSON.parse(await text())
+      };
+    }
+    function toRequestInit(options) {
+      return options;
+    }
     function initMetadataFromHeaders(initHeaders) {
       if (initHeaders) {
         const envIdKey = Object.keys(initHeaders).find((key) => key.toLowerCase() === "x-ld-envid");
         if (envIdKey) {
-          return { environmentId: initHeaders[envIdKey] };
+          return {
+            environmentId: initHeaders[envIdKey]
+          };
         }
       }
       return void 0;
@@ -22093,9 +22099,10 @@ var require_cjs = __commonJS({
         }
       });
     }
-    var index = /* @__PURE__ */ Object.freeze({
+    var index = Object.freeze({
       __proto__: null,
       ClientMessages,
+      DEFAULT_FDV1_FALLBACK_TTL_MS,
       DiagnosticsManager,
       ErrorKinds: ErrorKinds$1,
       EventFactoryBase,
@@ -22104,21 +22111,26 @@ var require_cjs = __commonJS({
       InputCustomEvent,
       InputEvalEvent,
       InputIdentifyEvent,
+      MAX_STREAMING_REDIRECT_HOPS,
       NullEventProcessor,
       PayloadProcessor,
       PayloadStreamReader,
       canonicalize,
       createProtocolHandler,
+      createStreamingResponse,
+      followStreamingRedirects,
       initMetadataFromHeaders,
       isLegacyUser,
       isMultiKind,
       isSingleKind,
       readFallbackDirective,
       readGoodbyeFallbackDirective,
+      resolveFallbackTtlMs,
       safeGetHooks,
       safeGetName,
       safeRegisterPlugins,
-      shouldSample
+      shouldSample,
+      toRequestInit
     });
     exports.ApplicationTags = ApplicationTags;
     exports.AttributeReference = AttributeReference;
@@ -22161,6 +22173,7 @@ var require_cjs = __commonJS({
     exports.debounce = debounce;
     exports.deepCompact = deepCompact;
     exports.defaultHeaders = defaultHeaders;
+    exports.errorMessage = errorMessage;
     exports.fastDeepEqual = fastDeepEqual;
     exports.forPolling = forPolling;
     exports.forStreaming = forStreaming;
@@ -22172,7 +22185,9 @@ var require_cjs = __commonJS({
     exports.isHttpLocallyRecoverable = isHttpLocallyRecoverable;
     exports.isHttpRecoverable = isHttpRecoverable;
     exports.isNullish = isNullish;
+    exports.monotonicNow = monotonicNow;
     exports.noop = noop2;
+    exports.safeString = safeString;
     exports.secondsToMillis = secondsToMillis;
     exports.shouldRetry = shouldRetry;
     exports.sleep = sleep;
@@ -22181,18 +22196,18 @@ var require_cjs = __commonJS({
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/debug.js
+// node_modules/semver/internal/debug.js
 var require_debug = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/debug.js"(exports, module) {
+  "node_modules/semver/internal/debug.js"(exports, module) {
     var debug2 = typeof process === "object" && process.env && process.env.NODE_DEBUG && /\bsemver\b/i.test(process.env.NODE_DEBUG) ? (...args) => console.error("SEMVER", ...args) : () => {
     };
     module.exports = debug2;
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/constants.js
+// node_modules/semver/internal/constants.js
 var require_constants6 = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/constants.js"(exports, module) {
+  "node_modules/semver/internal/constants.js"(exports, module) {
     var SEMVER_SPEC_VERSION = "2.0.0";
     var MAX_LENGTH = 256;
     var MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER || /* istanbul ignore next */
@@ -22221,9 +22236,9 @@ var require_constants6 = __commonJS({
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/re.js
+// node_modules/semver/internal/re.js
 var require_re = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/re.js"(exports, module) {
+  "node_modules/semver/internal/re.js"(exports, module) {
     var {
       MAX_SAFE_COMPONENT_LENGTH,
       MAX_SAFE_BUILD_LENGTH,
@@ -22303,9 +22318,9 @@ var require_re = __commonJS({
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/parse-options.js
+// node_modules/semver/internal/parse-options.js
 var require_parse_options = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/parse-options.js"(exports, module) {
+  "node_modules/semver/internal/parse-options.js"(exports, module) {
     var looseOption = Object.freeze({ loose: true });
     var emptyOpts = Object.freeze({});
     var parseOptions = (options) => {
@@ -22321,9 +22336,9 @@ var require_parse_options = __commonJS({
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/identifiers.js
+// node_modules/semver/internal/identifiers.js
 var require_identifiers = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/internal/identifiers.js"(exports, module) {
+  "node_modules/semver/internal/identifiers.js"(exports, module) {
     var numeric = /^[0-9]+$/;
     var compareIdentifiers = (a, b) => {
       const anum = numeric.test(a);
@@ -22342,9 +22357,9 @@ var require_identifiers = __commonJS({
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/classes/semver.js
+// node_modules/semver/classes/semver.js
 var require_semver = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/classes/semver.js"(exports, module) {
+  "node_modules/semver/classes/semver.js"(exports, module) {
     var debug2 = require_debug();
     var { MAX_LENGTH, MAX_SAFE_INTEGER } = require_constants6();
     var { safeRe: re, t } = require_re();
@@ -22588,9 +22603,9 @@ var require_semver = __commonJS({
   }
 });
 
-// node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/functions/parse.js
+// node_modules/semver/functions/parse.js
 var require_parse2 = __commonJS({
-  "node_modules/@launchdarkly/js-server-sdk-common/node_modules/semver/functions/parse.js"(exports, module) {
+  "node_modules/semver/functions/parse.js"(exports, module) {
     var SemVer = require_semver();
     var parse = (version, options, throwErrors = false) => {
       if (version instanceof SemVer) {
@@ -22686,6 +22701,7 @@ var require_dist = __commonJS({
       interfaces: () => interfaces_exports,
       internalServer: () => internal_exports,
       isCustomOptions: () => isCustomOptions,
+      isFileOverrideSourceOptions: () => isFileOverrideSourceOptions,
       isPollingOnlyOptions: () => isPollingOnlyOptions,
       isStandardOptions: () => isStandardOptions,
       isStreamingOnlyOptions: () => isStreamingOnlyOptions,
@@ -22731,7 +22747,7 @@ var require_dist = __commonJS({
         this._lastStatus = status;
       }
     };
-    var import_js_sdk_common21 = require_cjs();
+    var import_js_sdk_common30 = require_cjs();
     var LDMigrationStage = /* @__PURE__ */ ((LDMigrationStage3) => {
       LDMigrationStage3["Off"] = "off";
       LDMigrationStage3["DualWrite"] = "dualwrite";
@@ -22771,6 +22787,9 @@ var require_dist = __commonJS({
         this.type = 1;
       }
     };
+    function isFileOverrideSourceOptions(u) {
+      return typeof u === "object" && u !== null && u.type === "file";
+    }
     function isStandardOptions(u) {
       return u.dataSourceOptionsType === "standard";
     }
@@ -23014,6 +23033,7 @@ var require_dist = __commonJS({
       }
     };
     var createPayloadListener = (dataSourceUpdates, logger, initializedCallback = () => {
+    }, isInitializing = () => false, onFullPayloadApplied = () => {
     }) => (dataContainer) => {
       const { initMetadata, payload } = dataContainer;
       if (payload.type === "full") {
@@ -23025,19 +23045,18 @@ var require_dist = __commonJS({
         return;
       }
       const converted = {};
+      if (payload.type === "full") {
+        converted.features = /* @__PURE__ */ Object.create(null);
+        converted.segments = /* @__PURE__ */ Object.create(null);
+      }
       payload.updates.forEach((it) => {
         const namespace = namespaceForKind(it.kind);
-        if (converted[namespace]) {
-          converted[namespace][it.key] = __spreadValues(__spreadValues({
-            version: it.version
-          }, it.deleted && { deleted: it.deleted }), it.object);
-        } else {
-          converted[namespace] = {
-            [it.key]: __spreadValues(__spreadValues({
-              version: it.version
-            }, it.deleted && { deleted: it.deleted }), it.object)
-          };
+        if (!converted[namespace]) {
+          converted[namespace] = /* @__PURE__ */ Object.create(null);
         }
+        converted[namespace][it.key] = __spreadValues(__spreadValues({
+          version: it.version
+        }, it.deleted && { deleted: it.deleted }), it.object);
         if (it.deleted) {
           logger == null ? void 0 : logger.debug(`Deleting ${it.key} in ${it.kind}`);
         } else {
@@ -23048,7 +23067,10 @@ var require_dist = __commonJS({
         payload.type === "full",
         converted,
         () => {
-          if (payload.state !== "") {
+          if (payload.type === "full") {
+            onFullPayloadApplied();
+          }
+          if (payload.state !== "" || payload.type === "full" && !isInitializing()) {
             initializedCallback();
           }
         },
@@ -23058,6 +23080,38 @@ var require_dist = __commonJS({
     };
     var import_js_sdk_common3 = require_cjs();
     var import_js_sdk_common2 = require_cjs();
+    function ownMarker(value) {
+      if (typeof value !== "object" || value === null) {
+        return void 0;
+      }
+      if (!Object.prototype.hasOwnProperty.call(value, "_sdk_override")) {
+        return void 0;
+      }
+      return value._sdk_override;
+    }
+    function isOverrideEntry(item) {
+      return ownMarker(item) === true;
+    }
+    function markOverrideEntry(item) {
+      item._sdk_override = true;
+      return item;
+    }
+    function hasOverrideMarker(value) {
+      return ownMarker(value) !== void 0;
+    }
+    function withoutOverrideMarker(item) {
+      const copy = __spreadValues({}, item);
+      delete copy._sdk_override;
+      return copy;
+    }
+    function stripOverrideMarker(item) {
+      if (typeof item === "object" && item !== null) {
+        delete item._sdk_override;
+      }
+    }
+    function markOverrideAffected(reason) {
+      return __spreadProps(__spreadValues({}, reason), { overrideAffected: true });
+    }
     var VersionedDataKinds = class {
       static getKeyFromPath(kind, path) {
         return path.startsWith(kind.streamApiPath) ? path.substring(kind.streamApiPath.length) : void 0;
@@ -23114,29 +23168,22 @@ var require_dist = __commonJS({
       if (value === null || value === void 0) {
         return value;
       }
-      if (value.generated_includedSet) {
-        value.included = [...value.generated_includedSet];
-        delete value.generated_includedSet;
+      if (value.generated_includedSet || value.generated_excludedSet) {
+        const copy = __spreadValues({}, value);
+        if (copy.generated_includedSet) {
+          copy.included = [...copy.generated_includedSet];
+          delete copy.generated_includedSet;
+        }
+        if (copy.generated_excludedSet) {
+          copy.excluded = [...copy.generated_excludedSet];
+          delete copy.generated_excludedSet;
+        }
+        return copy;
       }
-      if (value.generated_excludedSet) {
-        value.excluded = [...value.generated_excludedSet];
-        delete value.generated_excludedSet;
-      }
-      if (value.includedContexts) {
-        value.includedContexts.forEach((target) => {
-          if (target.generated_valuesSet) {
-            target.values = [...target.generated_valuesSet];
-          }
-          delete target.generated_valuesSet;
-        });
-      }
-      if (value.excludedContexts) {
-        value.excludedContexts.forEach((target) => {
-          if (target.generated_valuesSet) {
-            target.values = [...target.generated_valuesSet];
-          }
-          delete target.generated_valuesSet;
-        });
+      if (value.generated_valuesSet) {
+        const copy = __spreadProps(__spreadValues({}, value), { values: [...value.generated_valuesSet] });
+        delete copy.generated_valuesSet;
+        return copy;
       }
       return value;
     }
@@ -23151,6 +23198,7 @@ var require_dist = __commonJS({
     function processFlag(flag) {
       var _a;
       nullReplacer(flag, ["variations"]);
+      stripOverrideMarker(flag);
       if (flag.fallthrough && flag.fallthrough.rollout) {
         const rollout = flag.fallthrough.rollout;
         processRollout(rollout);
@@ -23170,6 +23218,7 @@ var require_dist = __commonJS({
     function processSegment(segment) {
       var _a, _b, _c, _d, _e;
       nullReplacer(segment);
+      stripOverrideMarker(segment);
       if (((_a = segment == null ? void 0 : segment.included) == null ? void 0 : _a.length) && segment.included.length > TARGET_LIST_ARRAY_CUTOFF) {
         segment.generated_includedSet = new Set(segment.included);
         delete segment.included;
@@ -23273,7 +23322,7 @@ var require_dist = __commonJS({
       return parsed;
     }
     function serializeFlag(flag) {
-      return JSON.stringify(flag, replacer);
+      return JSON.stringify(hasOverrideMarker(flag) ? withoutOverrideMarker(flag) : flag, replacer);
     }
     function deserializeFlag(data) {
       const parsed = tryParse(data);
@@ -23284,7 +23333,10 @@ var require_dist = __commonJS({
       return parsed;
     }
     function serializeSegment(segment) {
-      return JSON.stringify(segment, replacer);
+      return JSON.stringify(
+        hasOverrideMarker(segment) ? withoutOverrideMarker(segment) : segment,
+        replacer
+      );
     }
     function deserializeSegment(data) {
       const parsed = tryParse(data);
@@ -23353,7 +23405,7 @@ var require_dist = __commonJS({
     };
     var NamespacedDataSet = class {
       constructor() {
-        this._itemsByNamespace = {};
+        this._itemsByNamespace = /* @__PURE__ */ Object.create(null);
       }
       get(namespace, key) {
         var _a;
@@ -23361,7 +23413,7 @@ var require_dist = __commonJS({
       }
       set(namespace, key, value) {
         if (!(namespace in this._itemsByNamespace)) {
-          this._itemsByNamespace[namespace] = {};
+          this._itemsByNamespace[namespace] = /* @__PURE__ */ Object.create(null);
         }
         this._itemsByNamespace[namespace][key] = value;
       }
@@ -23372,7 +23424,7 @@ var require_dist = __commonJS({
         }
       }
       removeAll() {
-        this._itemsByNamespace = {};
+        this._itemsByNamespace = /* @__PURE__ */ Object.create(null);
       }
       enumerate(callback) {
         Object.entries(this._itemsByNamespace).forEach(([namespace, values]) => {
@@ -23476,7 +23528,11 @@ var require_dist = __commonJS({
                   Object.keys(allData).forEach((namespace) => {
                     const oldDataForKind = (oldData == null ? void 0 : oldData[namespace]) || {};
                     const newDataForKind = allData[namespace];
-                    const mergedData = __spreadValues(__spreadValues({}, oldDataForKind), newDataForKind);
+                    const mergedData = Object.assign(
+                      /* @__PURE__ */ Object.create(null),
+                      oldDataForKind,
+                      newDataForKind
+                    );
                     Object.keys(mergedData).forEach((key) => {
                       this.addIfModified(
                         namespace,
@@ -23549,66 +23605,830 @@ var require_dist = __commonJS({
         });
       }
     };
-    var import_js_sdk_common4 = require_cjs();
-    var FileLoader = class {
-      constructor(_filesystem, _paths, _watch, _callback) {
+    var import_js_sdk_common5 = require_cjs();
+    var NO_ENTRIES = Object.freeze({});
+    function isYamlPath(path) {
+      return path.endsWith(".yml") || path.endsWith(".yaml");
+    }
+    function hasContent(data) {
+      return /\S/.test(data);
+    }
+    function parseYaml(path, data, yamlParser) {
+      if (!yamlParser) {
+        throw new Error(`Attempted to parse yaml file (${path}) without parser.`);
+      }
+      return yamlParser(data);
+    }
+    function parseJson(data) {
+      if (!hasContent(data)) {
+        throw new SyntaxError("the file has no content, which is not a JSON document");
+      }
+      const parsed = JSON.parse(data);
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        throw new Error("file data must be an object");
+      }
+      return parsed;
+    }
+    function parseDocumentByExtension(yamlParser) {
+      return (path, data) => {
+        if (isYamlPath(path)) {
+          return parseYaml(path, data, yamlParser);
+        }
+        return parseJson(data);
+      };
+    }
+    function isFileNotFoundError(err) {
+      return (err == null ? void 0 : err.code) === "ENOENT";
+    }
+    var WATCH_RETRY_DELAY_MS = 1e3;
+    function directoryOf(path) {
+      const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+      if (index < 0) {
+        return ".";
+      }
+      if (index === 0) {
+        return path.substring(0, 1);
+      }
+      const directory = path.substring(0, index);
+      return /^[a-zA-Z]:$/.test(directory) ? `${directory}\\` : directory;
+    }
+    function basenameOf(path) {
+      const index = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+      return index < 0 ? path : path.substring(index + 1);
+    }
+    async function directoryExists(filesystem, directory) {
+      try {
+        if (filesystem.getFileStats) {
+          return await filesystem.getFileStats(directory) !== void 0;
+        }
+        await filesystem.getFileTimestamp(directory);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+    var DirectoryWatch = class {
+      constructor(filesystem, directory, onEvent) {
+        this.closed = false;
+        this.handle = filesystem.watch(
+          directory,
+          (eventType, _watched, changedName) => onEvent(this, eventType, changedName)
+        );
+      }
+    };
+    var FileDirectoryWatcher = class {
+      constructor(_filesystem, paths, _onChange, _logger) {
         this._filesystem = _filesystem;
-        this._paths = _paths;
-        this._watch = _watch;
-        this._callback = _callback;
-        this._watchers = [];
-        this._fileData = {};
-        this._fileTimestamps = {};
+        this._onChange = _onChange;
+        this._logger = _logger;
+        this._watches = {};
+        this._names = {};
+        this._files = {};
+        this._signatures = {};
+        this._fileChecks = {};
+        this._fileWatches = {};
+        this._checks = {};
+        this._closed = false;
+        this._paths = Array.from(new Set(paths));
+        this._directories = Array.from(new Set(paths.map(directoryOf)));
+        paths.forEach((path) => {
+          var _a, _b;
+          const directory = directoryOf(path);
+          this._names[directory] = (_a = this._names[directory]) != null ? _a : /* @__PURE__ */ new Set();
+          this._names[directory].add(basenameOf(path));
+          this._files[directory] = (_b = this._files[directory]) != null ? _b : [];
+          this._files[directory].push(path);
+        });
       }
       /**
-       * Load all the files and start watching them if watching is enabled.
+       * Sets up the watches. Returns after the first attempt. Failures are retried in the
+       * background.
        */
-      async loadAndWatch() {
-        const promises3 = this._paths.map(async (path) => {
-          const data = await this._filesystem.readFile(path);
-          const timeStamp = await this._filesystem.getFileTimestamp(path);
-          return { data, path, timeStamp };
-        });
-        const results = await Promise.all(promises3);
-        results.forEach((res) => {
-          this._fileData[res.path] = res.data;
-          this._fileTimestamps[res.path] = res.timeStamp;
-        });
-        this._callback(results);
-        if (this._watch) {
-          this._paths.forEach((path) => {
-            const watcher = this._filesystem.watch(path, async (_, updatePath) => {
-              const timeStamp = await this._filesystem.getFileTimestamp(updatePath);
-              if (timeStamp === this._fileTimestamps[updatePath]) {
-                return;
-              }
-              this._fileTimestamps[updatePath] = timeStamp;
-              const data = await this._filesystem.readFile(updatePath);
-              this._fileData[updatePath] = data;
-              this._debounceCallback();
-            });
-            this._watchers.push(watcher);
-          });
-        }
+      start() {
+        this._setupWatches(false);
+        this._armFileWatches();
+        this._directories.forEach((directory) => this._checkFiles(directory, false));
       }
       close() {
-        this._watchers.forEach((watcher) => watcher.close());
-      }
-      _debounceCallback() {
-        if (!this._debounceHandle) {
-          this._debounceHandle = setTimeout(() => {
-            this._debounceHandle = void 0;
-            this._callback(
-              Object.entries(this._fileData).reduce(
-                (acc, [path, data]) => {
-                  acc.push({ path, data });
-                  return acc;
-                },
-                []
-              )
-            );
-          }, 10);
+        this._closed = true;
+        if (this._retryTimer) {
+          clearTimeout(this._retryTimer);
+          this._retryTimer = void 0;
         }
+        Object.keys(this._watches).forEach((directory) => this._dropWatch(directory));
+        Object.keys(this._fileWatches).forEach((path) => this._dropFileWatch(path));
+      }
+      /**
+       * Checks that every watched directory still exists. A directory that does not exist has its
+       * watch closed and set up again once it exists. Call it after a failed load, because a load
+       * that fails to read a file can mean that the file's directory is gone.
+       */
+      verify() {
+        this._directories.forEach((directory) => this._checkDirectory(directory));
+        this._armFileWatches();
+      }
+      /**
+       * Sets up a direct watch on each configured file that has none. A file that cannot be watched,
+       * usually because it does not exist yet, is attempted again at the next event or verify call.
+       */
+      _armFileWatches() {
+        if (this._closed) {
+          return;
+        }
+        this._paths.forEach((path) => this._armFileWatch(path));
+      }
+      _armFileWatch(path) {
+        if (this._closed || this._fileWatches[path]) {
+          return;
+        }
+        try {
+          this._fileWatches[path] = this._filesystem.watch(path, () => this._handleFileEvent(path));
+        } catch (e) {
+        }
+      }
+      _dropFileWatch(path) {
+        const handle = this._fileWatches[path];
+        if (!handle) {
+          return;
+        }
+        delete this._fileWatches[path];
+        handle.close();
+      }
+      /**
+       * Sets the direct watch on a configured file up again. A direct watch follows the path to the
+       * inode it names when the watch is set up. After the path was replaced or its link retargeted,
+       * the watch is on an inode that the path no longer names, and edits to the new target are
+       * invisible to it and to the directory watch alike.
+       */
+      _renewFileWatch(path) {
+        this._dropFileWatch(path);
+        this._armFileWatch(path);
+      }
+      /**
+       * An event from the direct watch on a configured file. The file or the target of its link
+       * changed, so the callback runs. The watch may now be on an inode that the path no longer
+       * names, so it is set up again. An error from the watch is treated the same way: the watch
+       * cannot be trusted anymore, and the file can have changed while it was failing, which the
+       * directory watch does not see when the path is a link to a file elsewhere.
+       */
+      _handleFileEvent(path) {
+        if (this._closed || !this._fileWatches[path]) {
+          return;
+        }
+        this._renewFileWatch(path);
+        this._onChange();
+        this._checkFiles(directoryOf(path), false);
+      }
+      _setupWatches(isRetry) {
+        if (this._closed) {
+          return;
+        }
+        const added = [];
+        let failed = false;
+        this._directories.forEach((directory) => {
+          var _a;
+          if (this._watches[directory]) {
+            return;
+          }
+          try {
+            this._watches[directory] = new DirectoryWatch(
+              this._filesystem,
+              directory,
+              (watch, eventType, changedName) => this._handleEvent(watch, directory, eventType, changedName)
+            );
+            added.push(directory);
+          } catch (err) {
+            failed = true;
+            (_a = this._logger) == null ? void 0 : _a.error(
+              `Unable to watch directory "${directory}": ${err instanceof Error ? err.message : err}`
+            );
+          }
+        });
+        if (failed) {
+          this._scheduleSetup();
+        }
+        if (isRetry && added.length > 0) {
+          this._onChange();
+          added.forEach((directory) => this._checkFiles(directory, false));
+          this._armFileWatches();
+        }
+      }
+      _scheduleSetup() {
+        if (this._closed || this._retryTimer) {
+          return;
+        }
+        this._retryTimer = setTimeout(() => {
+          this._retryTimer = void 0;
+          this._setupWatches(true);
+        }, WATCH_RETRY_DELAY_MS);
+      }
+      _handleEvent(watch, directory, eventType, changedName) {
+        var _a;
+        if (this._closed || watch.closed) {
+          return;
+        }
+        if (eventType === "error") {
+          (_a = this._logger) == null ? void 0 : _a.warn(`The watch on directory "${directory}" failed. Setting it up again.`);
+          this._replaceWatch(directory);
+          return;
+        }
+        if (changedName === void 0 || this._names[directory].has(changedName)) {
+          this._onChange();
+          this._checkFiles(directory, false);
+          this._files[directory].filter((path) => changedName === void 0 || basenameOf(path) === changedName).forEach((path) => this._renewFileWatch(path));
+          this._armFileWatches();
+        } else {
+          this._checkFiles(directory, true);
+        }
+        this._checkDirectory(directory);
+      }
+      /**
+       * Reads the metadata of the configured files in a directory and remembers it. When `notify` is
+       * set and any file's metadata differs from the last observation, the change callback runs, and
+       * the direct watch on each changed file is set up again, because its link can point elsewhere
+       * now. Reads for one directory do not overlap. A read requested during a read runs afterwards.
+       * A request to notify that arrives during a read applies to that read's result as well, since
+       * the read may already have observed the change the request is about; when the read is the
+       * first observation, which has nothing to compare to, such a request counts as a change.
+       */
+      _checkFiles(directory, notify) {
+        if (this._closed || !this._filesystem.getFileStats) {
+          return;
+        }
+        const pending = this._fileChecks[directory];
+        if (pending) {
+          pending.again = true;
+          pending.notify = pending.notify || notify;
+          return;
+        }
+        const check = { again: false, notify: false };
+        this._fileChecks[directory] = check;
+        const { getFileStats } = this._filesystem;
+        const files = this._files[directory];
+        Promise.all(
+          files.map(async (path) => {
+            try {
+              const stats = await getFileStats.call(this._filesystem, path);
+              return stats ? `${stats.timestamp}:${stats.size}` : "absent";
+            } catch (e) {
+              return "error";
+            }
+          })
+        ).then((signatures) => {
+          delete this._fileChecks[directory];
+          if (this._closed) {
+            return;
+          }
+          let changed = false;
+          let firstObservation = false;
+          files.forEach((path, index) => {
+            if (this._signatures[path] !== signatures[index]) {
+              if (this._signatures[path] !== void 0) {
+                changed = true;
+                this._renewFileWatch(path);
+              } else {
+                firstObservation = true;
+              }
+              this._signatures[path] = signatures[index];
+            }
+          });
+          if ((notify || check.notify) && (changed || check.notify && firstObservation)) {
+            this._onChange();
+          }
+          if (check.again) {
+            this._checkFiles(directory, check.notify);
+          }
+        });
+      }
+      /**
+       * Closes and drops the watch on a directory that no longer exists, and sets it up again once
+       * the directory exists. Closing the watch is what ends the flood of events that some
+       * platforms deliver for a deleted directory.
+       */
+      _checkDirectory(directory) {
+        if (this._closed || !this._watches[directory]) {
+          return;
+        }
+        const pending = this._checks[directory];
+        if (pending) {
+          pending.again = true;
+          return;
+        }
+        const check = { again: false };
+        this._checks[directory] = check;
+        directoryExists(this._filesystem, directory).then((exists2) => {
+          var _a;
+          delete this._checks[directory];
+          if (this._closed || !this._watches[directory]) {
+            return;
+          }
+          if (exists2) {
+            if (check.again) {
+              this._checkDirectory(directory);
+            }
+            return;
+          }
+          (_a = this._logger) == null ? void 0 : _a.warn(
+            `Directory "${directory}" no longer exists. Its watch is set up again when it appears.`
+          );
+          this._replaceWatch(directory);
+        });
+      }
+      _replaceWatch(directory) {
+        this._dropWatch(directory);
+        this._setupWatches(true);
+      }
+      _dropWatch(directory) {
+        const watch = this._watches[directory];
+        if (!watch) {
+          return;
+        }
+        watch.closed = true;
+        delete this._watches[directory];
+        watch.handle.close();
+      }
+    };
+    var absent = { exists: false, timestamp: 0, size: 0 };
+    async function observeFile(filesystem, path) {
+      try {
+        if (filesystem.getFileStats) {
+          const stats = await filesystem.getFileStats(path);
+          if (!stats) {
+            return absent;
+          }
+          return { exists: true, timestamp: stats.timestamp, size: stats.size };
+        }
+        const timestamp = await filesystem.getFileTimestamp(path);
+        return { exists: true, timestamp, size: 0 };
+      } catch (e) {
+        return absent;
+      }
+    }
+    function observeAll(filesystem, paths) {
+      return Promise.all(paths.map((path) => observeFile(filesystem, path)));
+    }
+    function sameFileState(a, b) {
+      return a.exists === b.exists && a.timestamp === b.timestamp && a.size === b.size;
+    }
+    var FilePoller = class {
+      constructor(_filesystem, _paths, _intervalMs, _onChange) {
+        this._filesystem = _filesystem;
+        this._paths = _paths;
+        this._intervalMs = _intervalMs;
+        this._onChange = _onChange;
+        this._last = [];
+        this._closed = false;
+      }
+      /**
+       * Examines the files once and then starts the interval, so only later changes invoke the
+       * callback.
+       */
+      async start() {
+        this._last = await observeAll(this._filesystem, this._paths);
+        this._scheduleNext();
+      }
+      /**
+       * Stops the poller. It does not wait for an examination that is in progress. An
+       * examination that completes after close does not invoke the callback.
+       */
+      close() {
+        this._closed = true;
+        if (this._timer) {
+          clearTimeout(this._timer);
+          this._timer = void 0;
+        }
+      }
+      _scheduleNext() {
+        if (this._closed) {
+          return;
+        }
+        this._timer = setTimeout(() => {
+          this._timer = void 0;
+          this._poll();
+        }, this._intervalMs);
+      }
+      async _poll() {
+        const current = await observeAll(this._filesystem, this._paths);
+        if (this._closed) {
+          return;
+        }
+        const changed = current.some((state, index) => !sameFileState(state, this._last[index]));
+        this._last = current;
+        if (changed) {
+          this._onChange();
+        }
+        this._scheduleNext();
+      }
+    };
+    var import_js_sdk_common4 = require_cjs();
+    function mergeDocuments(policy, documents, previousFlags = /* @__PURE__ */ Object.create(null)) {
+      const flags = [];
+      const segments = [];
+      const summaries = documents.map(() => ({ flags: 0, segments: 0 }));
+      const positions = {
+        flag: /* @__PURE__ */ new Map(),
+        segment: /* @__PURE__ */ new Map()
+      };
+      const insert = (items, category, key, item, documentIndex) => {
+        const counter = category === "flag" ? "flags" : "segments";
+        const existing = positions[category].get(key);
+        if (existing) {
+          if (policy.resolveDuplicateKey(category, key) === "keepFirst") {
+            return;
+          }
+          items[existing.index] = { key, item };
+          summaries[existing.document][counter] -= 1;
+          summaries[documentIndex][counter] += 1;
+          positions[category].set(key, { index: existing.index, document: documentIndex });
+          return;
+        }
+        items.push({ key, item });
+        positions[category].set(key, { index: items.length - 1, document: documentIndex });
+        summaries[documentIndex][counter] += 1;
+      };
+      documents.forEach((document2, documentIndex) => {
+        var _a, _b, _c;
+        Object.entries((_a = document2.flags) != null ? _a : {}).forEach(([key, flag]) => {
+          insert(flags, "flag", policy.entryKey(key, flag), flag, documentIndex);
+        });
+        Object.entries((_b = document2.flagValues) != null ? _b : {}).forEach(([key, value]) => {
+          insert(
+            flags,
+            "flag",
+            key,
+            policy.makeFlagWithValue(key, value, previousFlags[key]),
+            documentIndex
+          );
+        });
+        Object.entries((_c = document2.segments) != null ? _c : {}).forEach(([key, segment]) => {
+          insert(segments, "segment", policy.entryKey(key, segment), segment, documentIndex);
+        });
+      });
+      return { flags, segments, documents: summaries };
+    }
+    var DEFAULT_DEBOUNCE_DELAY_MS = 100;
+    var DEFAULT_RETRY_DELAY_MS = 1e3;
+    var MAX_DEBOUNCE_DELAY_MS = 1e3;
+    var MAX_HOLD_RETRY_DELAYS = 5;
+    function isNoDocument(document2) {
+      return document2 === null || document2 === void 0 || document2 === NO_ENTRIES;
+    }
+    function asError(err) {
+      return err instanceof Error ? err : new Error(String(err));
+    }
+    var FileReloader = class {
+      constructor(_config) {
+        this._config = _config;
+        this._closed = false;
+        this._chain = Promise.resolve();
+        this._burstStartedAt = 0;
+        this._lastGoodFlags = /* @__PURE__ */ Object.create(null);
+        this._appliedHadContent = /* @__PURE__ */ new Map();
+        this._emptyFiles = /* @__PURE__ */ new Map();
+      }
+      /**
+       * Loads the files and applies the result, or reports the failure. Use it for the initial
+       * load. A failure schedules the same automatic retry as a failed triggered reload.
+       *
+       * @returns A promise that resolves when this reload has completed. It never rejects.
+       */
+      reloadNow() {
+        return this._enqueue("initial");
+      }
+      /**
+       * The delay of the retry that was armed last, in milliseconds, if any. For tests.
+       *
+       * @internal
+       */
+      get lastRetryDelayMs() {
+        return this._lastRetryDelayMs;
+      }
+      /**
+       * Signals that the files may have changed. The reload happens after the debounce delay, or no
+       * later than the maximum debounce delay after the first trigger of a burst. Triggers that
+       * arrive while a reload is pending are coalesced into it.
+       */
+      trigger() {
+        if (this._closed) {
+          return;
+        }
+        if (this._config.debounceDelayMs <= 0) {
+          this._enqueue("change");
+          return;
+        }
+        const now = (0, import_js_sdk_common4.monotonicNow)();
+        if (this._debounceTimer) {
+          clearTimeout(this._debounceTimer);
+          this._debounceTimer = void 0;
+        } else {
+          this._burstStartedAt = now;
+        }
+        const remaining = this._burstStartedAt + MAX_DEBOUNCE_DELAY_MS - now;
+        if (remaining <= 0) {
+          this._enqueue("change");
+          return;
+        }
+        this._debounceTimer = setTimeout(
+          () => {
+            this._debounceTimer = void 0;
+            this._enqueue("change");
+          },
+          Math.min(this._config.debounceDelayMs, remaining)
+        );
+      }
+      /**
+       * Stops the reloader. A reload that is in progress finishes its file reads, but it does not
+       * call `apply` or `onFailure`.
+       */
+      close() {
+        this._closed = true;
+        if (this._debounceTimer) {
+          clearTimeout(this._debounceTimer);
+          this._debounceTimer = void 0;
+        }
+        this._clearRetry();
+      }
+      _enqueue(reason) {
+        if (this._queued) {
+          return this._queued;
+        }
+        const run2 = this._chain.then(() => {
+          this._queued = void 0;
+          return this._reload(reason).catch((err) => {
+            var _a;
+            (_a = this._config.logger) == null ? void 0 : _a.error(`Unexpected error while reloading flag data: ${err}`);
+          });
+        });
+        this._queued = run2;
+        this._chain = run2.catch(() => void 0);
+        return run2;
+      }
+      _clearRetry() {
+        if (this._retryTimer) {
+          clearTimeout(this._retryTimer);
+          this._retryTimer = void 0;
+        }
+      }
+      _armRetry(delayMs = this._config.retryDelayMs) {
+        if (this._closed || this._config.retryDelayMs <= 0) {
+          return;
+        }
+        this._clearRetry();
+        this._lastRetryDelayMs = delayMs;
+        this._retryTimer = setTimeout(() => {
+          this._retryTimer = void 0;
+          this._enqueue("retry");
+        }, delayMs);
+      }
+      /**
+       * Performs one full load of all configured files. The whole set is read on every reload.
+       * Entries are combined across files in order, so a change to one file can alter which file
+       * wins for a key. Every filesystem and parsing failure is caught and reported, so the returned
+       * promise never rejects.
+       */
+      async _reload(requested) {
+        if (this._closed) {
+          return;
+        }
+        const { logger, paths, policy } = this._config;
+        const deferredReason = requested === "retry" ? this._readAgainReason : void 0;
+        const reason = deferredReason != null ? deferredReason : requested;
+        this._readAgainReason = void 0;
+        if (requested === "change") {
+          logger == null ? void 0 : logger.info("Reloading flag data after detecting a change");
+        } else if (deferredReason) {
+          logger == null ? void 0 : logger.debug("Reading flag data again after a file was found empty");
+        } else if (requested === "retry") {
+          logger == null ? void 0 : logger.debug("Retrying flag data load after earlier failure");
+        }
+        this._clearRetry();
+        const documents = [];
+        const files = [];
+        const contents = [];
+        const hadContent = /* @__PURE__ */ new Map();
+        let failure;
+        const heldBack = [];
+        const reached = [];
+        const readAll = paths.reduce(
+          (previous, path) => previous.then(async () => {
+            let data;
+            try {
+              data = await this._config.filesystem.readFile(path);
+            } catch (err) {
+              reached.push(path);
+              const missing = isFileNotFoundError(err);
+              if (missing) {
+                this._endEmptyState(path);
+              }
+              if (missing && policy.missingFile === "skip") {
+                logger == null ? void 0 : logger.debug(`File ${path} does not exist. It contributes no data.`);
+                hadContent.set(path, false);
+                contents.push([path, null]);
+                files.push({ path, present: false, flags: 0, segments: 0 });
+                return;
+              }
+              failure = failure != null ? failure : { kind: "read", error: asError(err), path, repeated: false };
+              return;
+            }
+            const blank = !hasContent(data);
+            let document2;
+            if (!blank) {
+              try {
+                document2 = policy.parseDocument(path, data);
+              } catch (err) {
+                reached.push(path);
+                this._endEmptyState(path);
+                failure = failure != null ? failure : { kind: "parse", error: asError(err), path, repeated: false };
+                return;
+              }
+            }
+            const noEntries = blank || isNoDocument(document2);
+            if (!noEntries) {
+              this._endEmptyState(path);
+            } else if (await this._shouldHoldBack(path)) {
+              heldBack.push(path);
+              return;
+            }
+            reached.push(path);
+            hadContent.set(path, !noEntries);
+            if (blank) {
+              try {
+                document2 = policy.parseDocument(path, data);
+              } catch (err) {
+                failure = failure != null ? failure : { kind: "parse", error: asError(err), path, repeated: false };
+                return;
+              }
+            }
+            contents.push([path, data]);
+            documents.push(document2);
+            files.push({ path, present: true, flags: 0, segments: 0 });
+          }),
+          Promise.resolve()
+        );
+        await readAll;
+        if (heldBack.length === 0) {
+          reached.forEach((path) => {
+            const empty = this._emptyFiles.get(path);
+            if (empty) {
+              empty.firstHeld = void 0;
+            }
+          });
+        }
+        if (!failure && heldBack.length > 0) {
+          this._holdBack(heldBack, reason);
+          return;
+        }
+        let merged;
+        if (!failure) {
+          try {
+            merged = mergeDocuments(policy, documents, this._lastGoodFlags);
+          } catch (err) {
+            failure = { kind: "merge", error: asError(err), repeated: false };
+          }
+        }
+        if (failure || !merged) {
+          this._fail(failure, reason);
+          return;
+        }
+        let next = 0;
+        files.forEach((file) => {
+          if (file.present) {
+            file.flags = merged.documents[next].flags;
+            file.segments = merged.documents[next].segments;
+            next += 1;
+          }
+        });
+        if (this._closed) {
+          return;
+        }
+        const recovering = this._lastFailureKey !== void 0;
+        const content = JSON.stringify(contents);
+        if (this._config.skipUnchanged && !recovering && content === this._lastGoodContent) {
+          this._lastFailureKey = void 0;
+          return;
+        }
+        const nextFlags = /* @__PURE__ */ Object.create(null);
+        try {
+          merged.flags.forEach(({ item }) => {
+            nextFlags[String(item.key)] = item;
+          });
+          this._config.apply(__spreadProps(__spreadValues({}, merged), { files }));
+        } catch (err) {
+          this._fail({ kind: "apply", error: asError(err), repeated: false }, reason);
+          return;
+        }
+        this._lastFailureKey = void 0;
+        this._lastGoodContent = content;
+        this._lastGoodFlags = nextFlags;
+        this._rememberAppliedContent(hadContent);
+      }
+      // Called when the data of a reload is in effect. The files' bounds start over.
+      _rememberAppliedContent(hadContent) {
+        hadContent.forEach((value, path) => this._appliedHadContent.set(path, value));
+        this._emptyFiles.clear();
+      }
+      // Called when a reload finds a file with content, even content that fails to parse, or finds it
+      // missing. That ends the file's empty state: the next time a reload finds it empty, its delay
+      // starts over. Its bound does not.
+      _endEmptyState(path) {
+        const empty = this._emptyFiles.get(path);
+        if (empty) {
+          empty.since = void 0;
+        }
+      }
+      /**
+       * Decides whether a reload holds back a file that it found with no entries.
+       *
+       * A file whose content is in effect and that has none now may be in the middle of an in-place
+       * rewrite: a writer that truncates the file and then writes the new content. Such a file is held
+       * back until it has stayed so, without being written, for the retry delay. A change of its
+       * state, its modification time and size as the platform reports them, means that it was written
+       * since a reload last found it so, for example rewritten and truncated again between two
+       * reloads, so the delay starts over. A file that keeps being written while every reload finds it
+       * empty, or files that are rewritten in turn so that every reload finds one of them empty, would
+       * be held back without end, so a file is held back for at most `MAX_HOLD_RETRY_DELAYS` retry
+       * delays. That bound is the file's own: it starts at the first reload that holds the file back,
+       * and starts over only when data is applied, or at a reload that holds nothing back, whether the
+       * file reads, parses, fails or is missing. A reload reads every file even after one fails, so
+       * that it starts every file's bound over. The bounds of files that keep being written while
+       * empty do not overlap: with n such files whose rewrites start 4.5 retry delays apart, the first
+       * application comes about 4.5 n + 0.5 retry delays after the first rewrite started, and a failure
+       * of another file that recurs exactly when each bound ends could hold them back without end. A
+       * file whose content is not in effect, such as a placeholder that has always been empty, is
+       * parsed right away, and so is any file when retries are off, since nothing would read it again.
+       *
+       * The clock is read after the file's own read, so that a slow read of another file does not
+       * shorten this file's delay.
+       */
+      async _shouldHoldBack(path) {
+        var _a;
+        const { retryDelayMs } = this._config;
+        if (retryDelayMs <= 0 || this._appliedHadContent.get(path) !== true) {
+          return false;
+        }
+        const state = await observeFile(this._config.filesystem, path);
+        const now = (0, import_js_sdk_common4.monotonicNow)();
+        let empty = this._emptyFiles.get(path);
+        if (!empty) {
+          empty = {};
+          this._emptyFiles.set(path, empty);
+        }
+        if (empty.since === void 0 || !empty.state || !sameFileState(empty.state, state)) {
+          empty.since = now;
+          empty.state = state;
+        }
+        if (now - empty.since >= retryDelayMs) {
+          return false;
+        }
+        if (empty.firstHeld !== void 0 && now - empty.firstHeld >= MAX_HOLD_RETRY_DELAYS * retryDelayMs) {
+          return false;
+        }
+        empty.firstHeld = (_a = empty.firstHeld) != null ? _a : now;
+        return true;
+      }
+      /**
+       * Holds back the files that `_shouldHoldBack` decided to hold back. Whatever their format, the
+       * reload keeps the current data and arms the retry without reporting a failure. The retry comes
+       * when the first of the files has stayed empty for the retry delay, or has been held back for as
+       * long as it may be, plus a tenth of the retry delay, so that a timer that fires a little early
+       * still finds the time over. The change signal for a write starts a reload sooner. Once a file
+       * has stayed empty for the retry delay, a reload parses it: a file that is still empty is invalid
+       * JSON, or a YAML document with no entries.
+       */
+      _holdBack(paths, reason) {
+        if (this._closed) {
+          return;
+        }
+        const { logger, retryDelayMs } = this._config;
+        let until = Infinity;
+        paths.forEach((path) => {
+          logger == null ? void 0 : logger.debug(
+            `File ${path} is empty, possibly while it is being rewritten; reading it again before applying it`
+          );
+          const { since, firstHeld } = this._emptyFiles.get(path);
+          until = Math.min(
+            until,
+            since + retryDelayMs,
+            firstHeld + MAX_HOLD_RETRY_DELAYS * retryDelayMs
+          );
+        });
+        this._readAgainReason = reason;
+        this._armRetry(Math.max(until - (0, import_js_sdk_common4.monotonicNow)(), 0) + retryDelayMs / 10);
+      }
+      _fail(failure, reason) {
+        var _a, _b;
+        if (this._closed) {
+          return;
+        }
+        const key = `${failure.kind}:${(_a = failure.path) != null ? _a : ""}`;
+        const repeated = reason === "retry" && key === this._lastFailureKey;
+        this._lastFailureKey = key;
+        try {
+          this._config.onFailure(__spreadProps(__spreadValues({}, failure), { repeated }));
+        } catch (err) {
+          (_b = this._config.logger) == null ? void 0 : _b.error(`Error while reporting a flag data load failure: ${err}`);
+        }
+        this._armRetry();
       }
     };
     function makeFlagWithValue(key, value, version) {
@@ -23618,6 +24438,24 @@ var require_dist = __commonJS({
         fallthrough: { variation: 0 },
         variations: [value],
         version
+      };
+    }
+    function fileDataSourcePolicy(yamlParser) {
+      return {
+        parseDocument: parseDocumentByExtension(yamlParser),
+        makeFlagWithValue: (key, value, previous) => {
+          var _a;
+          let version = previous ? previous.version : 1;
+          if (previous && JSON.stringify(value) !== JSON.stringify((_a = previous.variations) == null ? void 0 : _a[0])) {
+            version += 1;
+          }
+          return makeFlagWithValue(key, value, version);
+        },
+        resolveDuplicateKey: (_category, key) => {
+          throw new Error(`found duplicate key: "${key}"`);
+        },
+        missingFile: "fail",
+        entryKey: (_mapKey, entry) => String(entry.key)
       };
     }
     var FileDataSource = class {
@@ -23631,95 +24469,94 @@ var require_dist = __commonJS({
         this._featureStore = _featureStore;
         this._initSuccessHandler = _initSuccessHandler;
         this._errorHandler = _errorHandler;
-        this._allData = {};
         var _a;
-        this._fileLoader = new FileLoader(
-          filesystem,
-          options.paths,
-          (_a = options.autoUpdate) != null ? _a : false,
-          (results) => {
-            var _a2, _b;
-            try {
-              this._processFileData(results);
-            } catch (err) {
-              (_a2 = this._errorHandler) == null ? void 0 : _a2.call(this, err);
-              (_b = this._logger) == null ? void 0 : _b.error(`Error processing files: ${err}`);
-            }
-          }
-        );
         this._logger = options.logger;
-        this._yamlParser = options.yamlParser;
+        const autoUpdate = (_a = options.autoUpdate) != null ? _a : false;
+        this._reloader = new FileReloader({
+          paths: options.paths,
+          policy: fileDataSourcePolicy(options.yamlParser),
+          filesystem,
+          logger: options.logger,
+          apply: (result) => this._applyData(result),
+          onFailure: (failure) => this._handleFailure(failure),
+          // Debouncing and automatic retries only matter when something can trigger further
+          // reloads. A source configured without automatic updates loads exactly once.
+          debounceDelayMs: autoUpdate ? DEFAULT_DEBOUNCE_DELAY_MS : 0,
+          retryDelayMs: autoUpdate ? DEFAULT_RETRY_DELAY_MS : 0,
+          skipUnchanged: true
+        });
+        if (autoUpdate) {
+          this._watcher = new FileDirectoryWatcher(
+            filesystem,
+            options.paths,
+            () => this._reloader.trigger(),
+            options.logger
+          );
+        }
       }
       start() {
-        (async () => {
-          var _a;
-          try {
-            await this._fileLoader.loadAndWatch();
-          } catch (err) {
-            (_a = this._errorHandler) == null ? void 0 : _a.call(this, err);
-          }
-        })();
+        var _a;
+        (_a = this._watcher) == null ? void 0 : _a.start();
+        this._reloader.reloadNow();
       }
       stop() {
-        this._fileLoader.close();
+        var _a;
+        (_a = this._watcher) == null ? void 0 : _a.close();
+        this._reloader.close();
       }
       close() {
         this.stop();
       }
-      _addItem(kind, item) {
-        if (!this._allData[kind.namespace]) {
-          this._allData[kind.namespace] = {};
-        }
-        if (this._allData[kind.namespace][item.key]) {
-          throw new Error(`found duplicate key: "${item.key}"`);
-        } else {
-          this._allData[kind.namespace][item.key] = item;
-        }
-      }
-      _processFileData(fileData) {
-        const oldData = this._allData;
-        this._allData = {};
-        fileData.forEach((fd) => {
-          let parsed;
-          if (fd.path.endsWith(".yml") || fd.path.endsWith(".yaml")) {
-            if (this._yamlParser) {
-              parsed = this._yamlParser(fd.data);
-            } else {
-              throw new Error(`Attempted to parse yaml file (${fd.path}) without parser.`);
-            }
-          } else {
-            parsed = JSON.parse(fd.data);
+      _applyData(result) {
+        const allData = {};
+        const addItem = (kind, item) => {
+          if (!allData[kind.namespace]) {
+            allData[kind.namespace] = /* @__PURE__ */ Object.create(null);
           }
-          this._processParsedData(parsed, oldData);
+          allData[kind.namespace][item.key] = item;
+        };
+        result.flags.forEach(({ item }) => {
+          processFlag(item);
+          addItem(VersionedDataKinds.Features, item);
         });
-        this._featureStore.init(this._allData, () => {
+        result.segments.forEach(({ item }) => {
+          processSegment(item);
+          addItem(VersionedDataKinds.Segments, item);
+        });
+        this._featureStore.init(allData, () => {
           this._initSuccessHandler();
           this._initSuccessHandler = () => {
           };
         });
       }
-      _processParsedData(parsed, oldData) {
-        Object.keys(parsed.flags || {}).forEach((key) => {
-          processFlag(parsed.flags[key]);
-          this._addItem(VersionedDataKinds.Features, parsed.flags[key]);
-        });
-        Object.keys(parsed.flagValues || {}).forEach((key) => {
-          var _a, _b;
-          const previousInstance = (_a = oldData[VersionedDataKinds.Features.namespace]) == null ? void 0 : _a[key];
-          let { version } = previousInstance != null ? previousInstance : { version: 1 };
-          if (previousInstance && JSON.stringify(parsed.flagValues[key]) !== JSON.stringify((_b = previousInstance == null ? void 0 : previousInstance.variations) == null ? void 0 : _b[0])) {
-            version += 1;
-          }
-          const flag = makeFlagWithValue(key, parsed.flagValues[key], version);
-          processFlag(flag);
-          this._addItem(VersionedDataKinds.Features, flag);
-        });
-        Object.keys(parsed.segments || {}).forEach((key) => {
-          processSegment(parsed.segments[key]);
-          this._addItem(VersionedDataKinds.Segments, parsed.segments[key]);
-        });
+      _handleFailure(failure) {
+        var _a, _b, _c, _d;
+        (_a = this._watcher) == null ? void 0 : _a.verify();
+        const message = failure.kind === "read" ? `Error loading files: ${failure.error}` : `Error processing files: ${failure.error}`;
+        if (failure.repeated) {
+          (_b = this._logger) == null ? void 0 : _b.debug(message);
+          return;
+        }
+        (_c = this._errorHandler) == null ? void 0 : _c.call(this, failure.error);
+        (_d = this._logger) == null ? void 0 : _d.error(message);
       }
     };
+    function fileDataInitializerPolicy(yamlParser) {
+      return {
+        parseDocument: parseDocumentByExtension(yamlParser),
+        makeFlagWithValue: (key, value) => makeFlagWithValue(key, value, 1),
+        resolveDuplicateKey: () => "keepLast",
+        missingFile: "fail",
+        entryKey: (mapKey) => mapKey
+      };
+    }
+    function byKey(items) {
+      const result = /* @__PURE__ */ Object.create(null);
+      items.forEach(({ key, item }) => {
+        result[key] = item;
+      });
+      return result;
+    }
     var FileDataInitializerFDv2 = class {
       constructor(options, platform22, logger) {
         this._validateInputs(options, platform22);
@@ -23737,9 +24574,9 @@ var require_dist = __commonJS({
         }
       }
       start(dataCallback, statusCallback) {
-        statusCallback(import_js_sdk_common4.subsystem.DataSourceState.Initializing);
-        const initMetadata = import_js_sdk_common4.internal.initMetadataFromHeaders(void 0);
-        const payloadProcessor = new import_js_sdk_common4.internal.PayloadProcessor(
+        statusCallback(import_js_sdk_common5.subsystem.DataSourceState.Initializing);
+        const initMetadata = import_js_sdk_common5.internal.initMetadataFromHeaders(void 0);
+        const payloadProcessor = new import_js_sdk_common5.internal.PayloadProcessor(
           {
             flag: (flag) => {
               processFlag(flag);
@@ -23752,86 +24589,62 @@ var require_dist = __commonJS({
           },
           (errorKind, message) => {
             statusCallback(
-              import_js_sdk_common4.subsystem.DataSourceState.Interrupted,
-              new import_js_sdk_common4.LDPollingError(errorKind, message)
+              import_js_sdk_common5.subsystem.DataSourceState.Interrupted,
+              new import_js_sdk_common5.LDPollingError(errorKind, message)
             );
           },
           this._logger
         );
-        const adaptor = import_js_sdk_common4.internal.FDv1PayloadAdaptor(payloadProcessor);
-        this._fileLoader = new FileLoader(
-          this._filesystem,
-          this._paths,
-          false,
-          // autoupdate is always false for initializer
-          (results) => {
-            var _a;
-            try {
-              const parsedData = this._processFileData(results);
-              payloadProcessor.addPayloadListener((payload) => {
-                dataCallback(false, { initMetadata, payload });
-              });
-              statusCallback(import_js_sdk_common4.subsystem.DataSourceState.Valid);
-              adaptor.processFullTransfer(parsedData);
-              statusCallback(import_js_sdk_common4.subsystem.DataSourceState.Closed);
-            } catch (err) {
-              (_a = this._logger) == null ? void 0 : _a.error("File contained invalid data", err);
-              statusCallback(
-                import_js_sdk_common4.subsystem.DataSourceState.Closed,
-                new import_js_sdk_common4.LDPollingError(import_js_sdk_common4.DataSourceErrorKind.InvalidData, "Malformed data in file response")
-              );
-            }
+        const adaptor = import_js_sdk_common5.internal.FDv1PayloadAdaptor(payloadProcessor);
+        const apply = (result) => {
+          payloadProcessor.addPayloadListener((payload) => {
+            dataCallback(false, { initMetadata, payload });
+          });
+          statusCallback(import_js_sdk_common5.subsystem.DataSourceState.Valid);
+          adaptor.processFullTransfer({
+            segments: byKey(result.segments),
+            flags: byKey(result.flags)
+          });
+          statusCallback(import_js_sdk_common5.subsystem.DataSourceState.Closed);
+        };
+        const onFailure = (failure) => {
+          var _a, _b;
+          if (failure.kind === "read") {
+            (_a = this._logger) == null ? void 0 : _a.error("Error loading files", failure.error);
+            statusCallback(
+              import_js_sdk_common5.subsystem.DataSourceState.Closed,
+              new import_js_sdk_common5.LDPollingError(
+                import_js_sdk_common5.DataSourceErrorKind.NetworkError,
+                `Failed to load files: ${failure.error.message}`
+              )
+            );
+            return;
           }
-        );
-        this._fileLoader.loadAndWatch().catch((err) => {
-          var _a;
-          (_a = this._logger) == null ? void 0 : _a.error("Error loading files", err);
+          (_b = this._logger) == null ? void 0 : _b.error("File contained invalid data", failure.error);
           statusCallback(
-            import_js_sdk_common4.subsystem.DataSourceState.Closed,
-            new import_js_sdk_common4.LDPollingError(
-              import_js_sdk_common4.DataSourceErrorKind.NetworkError,
-              `Failed to load files: ${err instanceof Error ? err.message : String(err)}`
-            )
+            import_js_sdk_common5.subsystem.DataSourceState.Closed,
+            new import_js_sdk_common5.LDPollingError(import_js_sdk_common5.DataSourceErrorKind.InvalidData, "Malformed data in file response")
           );
+        };
+        this._reloader = new FileReloader({
+          paths: this._paths,
+          policy: fileDataInitializerPolicy(this._yamlParser),
+          filesystem: this._filesystem,
+          logger: this._logger,
+          apply,
+          onFailure,
+          debounceDelayMs: 0,
+          retryDelayMs: 0,
+          skipUnchanged: false
         });
-      }
-      _processFileData(results) {
-        const combined = results.reduce(
-          (acc, curr) => {
-            var _a, _b, _c;
-            let parsed;
-            if (curr.path.endsWith(".yml") || curr.path.endsWith(".yaml")) {
-              if (this._yamlParser) {
-                parsed = this._yamlParser(curr.data);
-              } else {
-                throw new Error(`Attempted to parse yaml file (${curr.path}) without parser.`);
-              }
-            } else {
-              parsed = JSON.parse(curr.data);
-            }
-            const flagsFromValues = {};
-            Object.entries((_a = parsed.flagValues) != null ? _a : {}).forEach(([key, value]) => {
-              flagsFromValues[key] = makeFlagWithValue(key, value, 1);
-            });
-            return {
-              segments: __spreadValues(__spreadValues({}, acc.segments), (_b = parsed.segments) != null ? _b : {}),
-              flags: __spreadValues(__spreadValues(__spreadValues({}, acc.flags), (_c = parsed.flags) != null ? _c : {}), flagsFromValues)
-            };
-          },
-          {
-            segments: {},
-            flags: {}
-          }
-        );
-        return combined;
+        this._reloader.reloadNow();
       }
       stop() {
-        if (this._fileLoader) {
-          this._fileLoader.close();
-        }
+        var _a;
+        (_a = this._reloader) == null ? void 0 : _a.close();
       }
     };
-    var import_js_sdk_common5 = require_cjs();
+    var import_js_sdk_common6 = require_cjs();
     var OneShotInitializerFDv2 = class {
       constructor(_requestor, _logger) {
         this._requestor = _requestor;
@@ -23840,7 +24653,7 @@ var require_dist = __commonJS({
       }
       start(dataCallback, statusCallback) {
         var _a;
-        statusCallback(import_js_sdk_common5.subsystem.DataSourceState.Initializing);
+        statusCallback(import_js_sdk_common6.subsystem.DataSourceState.Initializing);
         (_a = this._logger) == null ? void 0 : _a.debug("Performing initialization request to LaunchDarkly for feature flag data.");
         this._requestor.requestAllData((err, body, headers, fallbackToFDv1) => {
           var _a2, _b, _c;
@@ -23850,11 +24663,11 @@ var require_dist = __commonJS({
           const emitFallback = () => {
             var _a3;
             const status = err == null ? void 0 : err.status;
-            const message = err ? (0, import_js_sdk_common5.httpErrorMessage)(err, "initializer", "falling back to FDv1") : `Response header indicates to fallback to FDv1`;
+            const message = err ? (0, import_js_sdk_common6.httpErrorMessage)(err, "initializer", "falling back to FDv1") : `Response header indicates to fallback to FDv1`;
             (_a3 = this._logger) == null ? void 0 : _a3.warn(message);
             statusCallback(
-              import_js_sdk_common5.subsystem.DataSourceState.Closed,
-              new import_js_sdk_common5.LDFlagDeliveryFallbackError(import_js_sdk_common5.DataSourceErrorKind.ErrorResponse, message, status)
+              import_js_sdk_common6.subsystem.DataSourceState.Closed,
+              new import_js_sdk_common6.LDFlagDeliveryFallbackError(import_js_sdk_common6.DataSourceErrorKind.ErrorResponse, message, status)
             );
           };
           if (err) {
@@ -23863,11 +24676,11 @@ var require_dist = __commonJS({
               return;
             }
             const { status } = err;
-            const message = (0, import_js_sdk_common5.httpErrorMessage)(err, "initializer", "initializer does not retry");
+            const message = (0, import_js_sdk_common6.httpErrorMessage)(err, "initializer", "initializer does not retry");
             (_a2 = this._logger) == null ? void 0 : _a2.error(message);
             statusCallback(
-              import_js_sdk_common5.subsystem.DataSourceState.Closed,
-              new import_js_sdk_common5.LDPollingError(import_js_sdk_common5.DataSourceErrorKind.ErrorResponse, message, status)
+              import_js_sdk_common6.subsystem.DataSourceState.Closed,
+              new import_js_sdk_common6.LDPollingError(import_js_sdk_common6.DataSourceErrorKind.ErrorResponse, message, status)
             );
             return;
           }
@@ -23877,18 +24690,18 @@ var require_dist = __commonJS({
               return;
             }
             statusCallback(
-              import_js_sdk_common5.subsystem.DataSourceState.Closed,
-              new import_js_sdk_common5.LDPollingError(
-                import_js_sdk_common5.DataSourceErrorKind.InvalidData,
+              import_js_sdk_common6.subsystem.DataSourceState.Closed,
+              new import_js_sdk_common6.LDPollingError(
+                import_js_sdk_common6.DataSourceErrorKind.InvalidData,
                 "One shot initializer response missing body."
               )
             );
             return;
           }
-          const initMetadata = import_js_sdk_common5.internal.initMetadataFromHeaders(headers);
+          const initMetadata = import_js_sdk_common6.internal.initMetadataFromHeaders(headers);
           try {
             const parsed = JSON.parse(body);
-            const payloadProcessor = new import_js_sdk_common5.internal.PayloadProcessor(
+            const payloadProcessor = new import_js_sdk_common6.internal.PayloadProcessor(
               {
                 flag: (flag) => {
                   processFlag(flag);
@@ -23905,13 +24718,13 @@ var require_dist = __commonJS({
                   return;
                 }
                 statusCallback(
-                  import_js_sdk_common5.subsystem.DataSourceState.Interrupted,
-                  new import_js_sdk_common5.LDPollingError(errorKind, message)
+                  import_js_sdk_common6.subsystem.DataSourceState.Interrupted,
+                  new import_js_sdk_common6.LDPollingError(errorKind, message)
                 );
               },
               this._logger
             );
-            statusCallback(import_js_sdk_common5.subsystem.DataSourceState.Valid);
+            statusCallback(import_js_sdk_common6.subsystem.DataSourceState.Valid);
             payloadProcessor.addPayloadListener((payload) => {
               var _a3;
               const data = {
@@ -23922,10 +24735,10 @@ var require_dist = __commonJS({
                 data.fallbackToFDv1 = true;
                 (_a3 = this._logger) == null ? void 0 : _a3.warn(`Response header indicates to fallback to FDv1`);
               }
-              dataCallback(payload.type === "full", data);
+              dataCallback(payload.type === "full" && !!payload.state, data);
             });
             payloadProcessor.processEvents(parsed.events);
-            statusCallback(import_js_sdk_common5.subsystem.DataSourceState.Closed);
+            statusCallback(import_js_sdk_common6.subsystem.DataSourceState.Closed);
           } catch (parseError) {
             (_b = this._logger) == null ? void 0 : _b.error("Response contained invalid data");
             (_c = this._logger) == null ? void 0 : _c.debug(`${parseError} - Body follows: ${body}`);
@@ -23934,8 +24747,8 @@ var require_dist = __commonJS({
               return;
             }
             statusCallback(
-              import_js_sdk_common5.subsystem.DataSourceState.Closed,
-              new import_js_sdk_common5.LDPollingError(import_js_sdk_common5.DataSourceErrorKind.InvalidData, "Malformed data in polling response")
+              import_js_sdk_common6.subsystem.DataSourceState.Closed,
+              new import_js_sdk_common6.LDPollingError(import_js_sdk_common6.DataSourceErrorKind.InvalidData, "Malformed data in polling response")
             );
           }
         });
@@ -23944,7 +24757,7 @@ var require_dist = __commonJS({
         this._stopped = true;
       }
     };
-    var import_js_sdk_common7 = require_cjs();
+    var import_js_sdk_common10 = require_cjs();
     function promisify(method) {
       return new Promise((resolve) => {
         method((val) => {
@@ -24041,6 +24854,7 @@ var require_dist = __commonJS({
         return (_b = (_a = this._store).getInitMetaData) == null ? void 0 : _b.call(_a);
       }
     };
+    var import_js_sdk_common7 = require_cjs();
     function isStale(record) {
       return Date.now() > record.expiration;
     }
@@ -24118,9 +24932,6 @@ var require_dist = __commonJS({
         return this._storage.size;
       }
     };
-    function monotonicNow() {
-      return typeof performance !== "undefined" ? performance.now() : Date.now();
-    }
     var persistentStoreKinds = {
       segments: {
         namespace: VersionedDataKinds.Segments.namespace,
@@ -24340,6 +25151,7 @@ var require_dist = __commonJS({
         this._logger = _logger;
         this._isInitialized = false;
         this._lastErrorLogMs = -Infinity;
+        this._itemCacheWrites = 0;
         var _a;
         this._queue = new UpdateQueue(_logger);
         if (ttl) {
@@ -24366,6 +25178,7 @@ var require_dist = __commonJS({
                 cb(err);
                 return;
               }
+              this._itemCacheWrites += 1;
               if (err) {
                 this._logStoreError(err);
                 this._isInitialized = false;
@@ -24381,7 +25194,7 @@ var require_dist = __commonJS({
                 Object.keys(allData).forEach((kindNamespace) => {
                   const kind = persistentStoreKinds[kindNamespace];
                   const items = allData[kindNamespace];
-                  const filteredItems = {};
+                  const filteredItems = /* @__PURE__ */ Object.create(null);
                   Object.keys(items).forEach((key) => {
                     const itemForKey = items[key];
                     const itemDescriptor = {
@@ -24420,15 +25233,14 @@ var require_dist = __commonJS({
           }
         }
         const persistKind = persistentStoreKinds[kind.namespace];
-        this._core.get(persistKind, key, (descriptor) => {
-          var _a;
-          if (descriptor && descriptor.serializedItem) {
-            const value = deserialize(persistKind, descriptor);
-            (_a = this._itemCache) == null ? void 0 : _a.set(cacheKey(kind, key), value);
-            callback(itemIfNotDeleted(value));
-            return;
+        const cacheWritesBeforeRead = this._itemCacheWrites;
+        this._core.get(persistKind, key, (descriptor, err) => {
+          var _a, _b;
+          const value = descriptor && descriptor.serializedItem ? deserialize(persistKind, descriptor) : deletedDescriptor((_a = descriptor == null ? void 0 : descriptor.version) != null ? _a : 0);
+          if (!err && cacheWritesBeforeRead === this._itemCacheWrites) {
+            (_b = this._itemCache) == null ? void 0 : _b.set(cacheKey(kind, key), value);
           }
-          callback(null);
+          callback(itemIfNotDeleted(value));
         });
       }
       initialized(callback) {
@@ -24462,7 +25274,7 @@ var require_dist = __commonJS({
             callback({});
             return;
           }
-          const filteredItems = {};
+          const filteredItems = /* @__PURE__ */ Object.create(null);
           storeItems.forEach(({ key, item }) => {
             const deserializedItem = deserialize(persistKind, item);
             const filteredItem = itemIfNotDeleted(deserializedItem);
@@ -24494,15 +25306,15 @@ var require_dist = __commonJS({
                 this._logStoreError(err);
               }
               if (!err && updatedDescriptor) {
+                this._itemCacheWrites += 1;
                 if (updatedDescriptor.serializedItem) {
                   const value = deserialize(persistKind, updatedDescriptor);
                   (_a = this._itemCache) == null ? void 0 : _a.set(cacheKey(kind, data.key), value);
                 } else if (updatedDescriptor.deleted) {
-                  (_b = this._itemCache) == null ? void 0 : _b.set(data.key, {
-                    key: data.key,
-                    version: updatedDescriptor.version,
-                    deleted: true
-                  });
+                  (_b = this._itemCache) == null ? void 0 : _b.set(
+                    cacheKey(kind, data.key),
+                    deletedDescriptor(updatedDescriptor.version)
+                  );
                 }
               }
               cb(err);
@@ -24521,7 +25333,7 @@ var require_dist = __commonJS({
         var _a, _b;
         const reason = toError(err, "unknown");
         const message = `Persistent store returned error: ${reason.message}`;
-        const now = monotonicNow();
+        const now = (0, import_js_sdk_common7.monotonicNow)();
         if (now - this._lastErrorLogMs >= ERROR_LOG_INTERVAL_MS) {
           this._lastErrorLogMs = now;
           (_a = this._logger) == null ? void 0 : _a.error(message);
@@ -24540,7 +25352,10 @@ var require_dist = __commonJS({
         return this._core.getDescription();
       }
     };
-    var import_js_sdk_common6 = require_cjs();
+    var import_js_sdk_common9 = require_cjs();
+    function copyItems(items) {
+      return Object.assign(/* @__PURE__ */ Object.create(null), items);
+    }
     var InMemoryFeatureStore = class {
       constructor() {
         this._allData = {};
@@ -24560,7 +25375,7 @@ var require_dist = __commonJS({
       }
       all(kind, callback) {
         var _a;
-        const result = {};
+        const result = /* @__PURE__ */ Object.create(null);
         const items = (_a = this._allData[kind.namespace]) != null ? _a : {};
         Object.entries(items).forEach(([key, item]) => {
           if (item && !item.deleted) {
@@ -24579,7 +25394,7 @@ var require_dist = __commonJS({
       getAllRaw() {
         const snapshot = {};
         Object.entries(this._allData).forEach(([namespace, items]) => {
-          snapshot[namespace] = __spreadValues({}, items);
+          snapshot[namespace] = copyItems(items);
         });
         return snapshot;
       }
@@ -24588,28 +25403,39 @@ var require_dist = __commonJS({
       }
       delete(kind, key, version, callback) {
         const item = { key, version, deleted: true };
-        this.applyChanges(
+        this._applyChanges(
           false,
           {
             [kind.namespace]: {
               [key]: item
             }
           },
-          callback
+          callback,
+          true
         );
       }
       upsert(kind, data, callback) {
-        this.applyChanges(
+        this._applyChanges(
           false,
           {
             [kind.namespace]: {
               [data.key]: data
             }
           },
-          callback
+          callback,
+          true
         );
       }
       applyChanges(basis, data, callback, initMetadata, selector) {
+        this._applyChanges(basis, data, callback, false, initMetadata, selector);
+      }
+      /**
+       * @param checkVersions When true, an item replaces a stored item only if its version is higher.
+       * Single upserts and deletes use the item version to keep the updates in order. A change set
+       * does not use it: the payload selector keeps change sets in order, and the store applies each
+       * item of a change set.
+       */
+      _applyChanges(basis, data, callback, checkVersions, initMetadata, selector) {
         if (basis) {
           this._initCalled = true;
           this._allData = data;
@@ -24617,17 +25443,17 @@ var require_dist = __commonJS({
         } else {
           const tempData = {};
           Object.entries(this._allData).forEach(([namespace, items]) => {
-            tempData[namespace] = __spreadValues({}, items);
+            tempData[namespace] = copyItems(items);
           });
           Object.entries(data).forEach(([namespace, items]) => {
             Object.keys(items || {}).forEach((key) => {
               let existingItems = tempData[namespace];
               if (!existingItems) {
-                existingItems = {};
+                existingItems = /* @__PURE__ */ Object.create(null);
                 tempData[namespace] = existingItems;
               }
               const item = items[key];
-              if (Object.hasOwnProperty.call(existingItems, key)) {
+              if (checkVersions && Object.hasOwnProperty.call(existingItems, key)) {
                 const old = existingItems[key];
                 if (!old || old.version < item.version) {
                   existingItems[key] = __spreadValues({ key }, item);
@@ -24657,6 +25483,7 @@ var require_dist = __commonJS({
         return this._selector;
       }
     };
+    var import_js_sdk_common8 = require_cjs();
     var SupervisedOperation = class {
       constructor() {
         this._inFlight = false;
@@ -24670,7 +25497,7 @@ var require_dist = __commonJS({
       begin() {
         this._generation += 1;
         this._inFlight = true;
-        this._startedAt = monotonicNow();
+        this._startedAt = (0, import_js_sdk_common8.monotonicNow)();
         return this._generation;
       }
       /**
@@ -24698,7 +25525,7 @@ var require_dist = __commonJS({
        * whether it was released.
        */
       releaseIfHung(timeoutMs) {
-        if (monotonicNow() - this._startedAt < timeoutMs) {
+        if ((0, import_js_sdk_common8.monotonicNow)() - this._startedAt < timeoutMs) {
           return false;
         }
         this.invalidate();
@@ -24739,7 +25566,7 @@ var require_dist = __commonJS({
       }
     }
     var TransactionalFeatureStore = class {
-      constructor(_basePersistenceStore, _logger, _backoff = new import_js_sdk_common6.DefaultBackoff(
+      constructor(_basePersistenceStore, _logger, _backoff = new import_js_sdk_common9.DefaultBackoff(
         WRITE_BACK_INITIAL_BACKOFF_MS,
         WRITE_BACK_BACKOFF_RESET_MS
       )) {
@@ -24926,13 +25753,13 @@ var require_dist = __commonJS({
           return;
         }
         this._persistenceAvailable = true;
-        this._backoff.success(monotonicNow());
+        this._backoff.success((0, import_js_sdk_common9.monotonicNow)());
         this._failureLoggedThisOutage = false;
         this._slowWriteBackWarnedThisOutage = false;
         this._writeFailedDuringWriteBack = false;
         this._probe.invalidate();
         this._writeBackOp.invalidate();
-        this._writeBackEmbargoUntil = monotonicNow() + WRITE_BACK_SUCCESS_EMBARGO_MS;
+        this._writeBackEmbargoUntil = (0, import_js_sdk_common9.monotonicNow)() + WRITE_BACK_SUCCESS_EMBARGO_MS;
         this._stopRecoveryPolling();
         this._cancelEmbargoRetry();
         this._cancelSlowWriteBackWarning();
@@ -24963,7 +25790,7 @@ var require_dist = __commonJS({
           if (this._persistenceAvailable) {
             return;
           }
-          if (monotonicNow() < this._writeBackEmbargoUntil) {
+          if ((0, import_js_sdk_common9.monotonicNow)() < this._writeBackEmbargoUntil) {
             return;
           }
           const probe = (_a = this._basePersistenceStore.isStoreAvailable) == null ? void 0 : _a.bind(this._basePersistenceStore);
@@ -25026,7 +25853,7 @@ var require_dist = __commonJS({
             this._embargoRetryHandle = void 0;
             this._attemptRecovery();
           },
-          Math.max(this._writeBackEmbargoUntil - monotonicNow(), 0)
+          Math.max(this._writeBackEmbargoUntil - (0, import_js_sdk_common9.monotonicNow)(), 0)
         );
       }
       _cancelEmbargoRetry() {
@@ -25089,7 +25916,7 @@ var require_dist = __commonJS({
         if (this._persistenceAvailable) {
           return;
         }
-        if (monotonicNow() < this._writeBackEmbargoUntil) {
+        if ((0, import_js_sdk_common9.monotonicNow)() < this._writeBackEmbargoUntil) {
           this._scheduleEmbargoRetry();
           return;
         }
@@ -25127,7 +25954,7 @@ var require_dist = __commonJS({
             return;
           }
           if (this._writeFailedDuringWriteBack) {
-            this._writeBackEmbargoUntil = monotonicNow() + WRITE_BACK_SUCCESS_EMBARGO_MS;
+            this._writeBackEmbargoUntil = (0, import_js_sdk_common9.monotonicNow)() + WRITE_BACK_SUCCESS_EMBARGO_MS;
             this._attemptRecovery();
             return;
           }
@@ -25146,7 +25973,7 @@ var require_dist = __commonJS({
        * attempt at the backoff deadline.
        */
       _armFailureEmbargo() {
-        this._writeBackEmbargoUntil = monotonicNow() + this._backoff.fail(monotonicNow());
+        this._writeBackEmbargoUntil = (0, import_js_sdk_common9.monotonicNow)() + this._backoff.fail((0, import_js_sdk_common9.monotonicNow)());
         this._scheduleEmbargoRetry();
       }
       /**
@@ -25171,7 +25998,7 @@ var require_dist = __commonJS({
         }
       }
     };
-    var { initMetadataFromHeaders: initMetadataFromHeaders2 } = import_js_sdk_common7.internal;
+    var { initMetadataFromHeaders: initMetadataFromHeaders2 } = import_js_sdk_common10.internal;
     var PollingProcessor = class {
       constructor(_requestor, _pollInterval, _featureStore, _logger, _initSuccessHandler = () => {
       }, _errorHandler) {
@@ -25182,7 +26009,7 @@ var require_dist = __commonJS({
         this._initSuccessHandler = _initSuccessHandler;
         this._errorHandler = _errorHandler;
         this._stopped = false;
-        this._retryState = (0, import_js_sdk_common7.forPolling)(1e3 * this._pollInterval);
+        this._retryState = (0, import_js_sdk_common10.forPolling)(1e3 * this._pollInterval);
       }
       _scheduleNextPoll() {
         var _a;
@@ -25205,9 +26032,9 @@ var require_dist = __commonJS({
           }
           if (err) {
             const { status } = err;
-            const kind = status !== void 0 ? (0, import_js_sdk_common7.classifyHttpStatus)(status) : (0, import_js_sdk_common7.classifyTransportFailure)();
+            const kind = status !== void 0 ? (0, import_js_sdk_common10.classifyHttpStatus)(status) : (0, import_js_sdk_common10.classifyTransportFailure)();
             this._retryState.recordFailure(kind);
-            const message = (0, import_js_sdk_common7.httpErrorMessage)(err, "polling request", "will retry");
+            const message = (0, import_js_sdk_common10.httpErrorMessage)(err, "polling request", "will retry");
             if (kind === "unexpected") {
               (_a2 = this._logger) == null ? void 0 : _a2.error(message);
             } else {
@@ -25263,7 +26090,7 @@ var require_dist = __commonJS({
         this.stop();
       }
     };
-    var import_js_sdk_common8 = require_cjs();
+    var import_js_sdk_common11 = require_cjs();
     function selectorAsQueryParams(selector) {
       if (!selector) {
         return [];
@@ -25276,7 +26103,7 @@ var require_dist = __commonJS({
       ];
     }
     function processFDv1FlagsAndSegments(payloadProcessor, data) {
-      const adaptor = import_js_sdk_common8.internal.FDv1PayloadAdaptor(payloadProcessor);
+      const adaptor = import_js_sdk_common11.internal.FDv1PayloadAdaptor(payloadProcessor);
       adaptor.useSelector("FDv1Fallback").processFullTransfer(data);
     }
     var PollingProcessorFDv2 = class {
@@ -25310,45 +26137,42 @@ var require_dist = __commonJS({
           const sleepFor = Math.max(this._pollInterval * 1e3 - elapsed, 0);
           const emitFallback = () => {
             var _a3;
-            const fallbackErr = err instanceof import_js_sdk_common8.LDFlagDeliveryFallbackError ? err : new import_js_sdk_common8.LDFlagDeliveryFallbackError(
-              import_js_sdk_common8.DataSourceErrorKind.ErrorResponse,
-              err ? (0, import_js_sdk_common8.httpErrorMessage)(err, "polling request", "falling back to FDv1") : `Response header indicates to fallback to FDv1`,
+            const fallbackErr = err instanceof import_js_sdk_common11.LDFlagDeliveryFallbackError ? err : new import_js_sdk_common11.LDFlagDeliveryFallbackError(
+              import_js_sdk_common11.DataSourceErrorKind.ErrorResponse,
+              err ? (0, import_js_sdk_common11.httpErrorMessage)(err, "polling request", "falling back to FDv1") : `Response header indicates to fallback to FDv1`,
               err == null ? void 0 : err.status
             );
             (_a3 = this._logger) == null ? void 0 : _a3.warn(fallbackErr.message);
-            statusCallback(import_js_sdk_common8.subsystem.DataSourceState.Closed, fallbackErr);
+            statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Closed, fallbackErr);
           };
           (_a2 = this._logger) == null ? void 0 : _a2.debug("Elapsed: %d ms, sleeping for %d ms", elapsed, sleepFor);
           if (err) {
-            if (fallbackToFDv1 || err instanceof import_js_sdk_common8.LDFlagDeliveryFallbackError) {
+            if (fallbackToFDv1 || err instanceof import_js_sdk_common11.LDFlagDeliveryFallbackError) {
               emitFallback();
               return;
             }
             const { status } = err;
-            if (status && !(0, import_js_sdk_common8.isHttpRecoverable)(status)) {
-              const message2 = (0, import_js_sdk_common8.httpErrorMessage)(err, "polling request");
+            if (status && !(0, import_js_sdk_common11.isHttpRecoverable)(status)) {
+              const message2 = (0, import_js_sdk_common11.httpErrorMessage)(err, "polling request");
               (_b = this._logger) == null ? void 0 : _b.error(message2);
               statusCallback(
-                import_js_sdk_common8.subsystem.DataSourceState.Closed,
-                new import_js_sdk_common8.LDPollingError(import_js_sdk_common8.DataSourceErrorKind.ErrorResponse, message2, status, false)
+                import_js_sdk_common11.subsystem.DataSourceState.Closed,
+                new import_js_sdk_common11.LDPollingError(import_js_sdk_common11.DataSourceErrorKind.ErrorResponse, message2, status, false)
               );
               return;
             }
-            const message = (0, import_js_sdk_common8.httpErrorMessage)(err, "polling request", "will retry");
-            statusCallback(
-              import_js_sdk_common8.subsystem.DataSourceState.Interrupted,
-              new import_js_sdk_common8.LDPollingError(import_js_sdk_common8.DataSourceErrorKind.ErrorResponse, message, status)
-            );
+            const message = (0, import_js_sdk_common11.httpErrorMessage)(err, "polling request", "will retry");
+            statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Interrupted);
             (_c = this._logger) == null ? void 0 : _c.warn(message);
             this._timeoutHandle = setTimeout(() => {
               this._poll(dataCallback, statusCallback, selectorGetter);
             }, sleepFor);
             return;
           }
-          const initMetadata = import_js_sdk_common8.internal.initMetadataFromHeaders(headers);
+          const initMetadata = import_js_sdk_common11.internal.initMetadataFromHeaders(headers);
           if (body) {
             try {
-              const payloadProcessor = new import_js_sdk_common8.internal.PayloadProcessor(
+              const payloadProcessor = new import_js_sdk_common11.internal.PayloadProcessor(
                 {
                   flag: (flag) => {
                     processFlag(flag);
@@ -25365,8 +26189,8 @@ var require_dist = __commonJS({
                     return;
                   }
                   statusCallback(
-                    import_js_sdk_common8.subsystem.DataSourceState.Interrupted,
-                    new import_js_sdk_common8.LDPollingError(errorKind, message)
+                    import_js_sdk_common11.subsystem.DataSourceState.Interrupted,
+                    new import_js_sdk_common11.LDPollingError(errorKind, message)
                   );
                 },
                 this._logger
@@ -25381,7 +26205,7 @@ var require_dist = __commonJS({
                   data.fallbackToFDv1 = true;
                   (_a3 = this._logger) == null ? void 0 : _a3.warn(`Response header indicates to fallback to FDv1`);
                 }
-                dataCallback(payload.type === "full", data);
+                dataCallback(payload.type === "full" && !!payload.state, data);
               });
               (_d = this._logger) == null ? void 0 : _d.debug(`Got body: ${body}`);
               if (!this._processResponseAsFDv1) {
@@ -25394,7 +26218,7 @@ var require_dist = __commonJS({
               if (fallbackToFDv1) {
                 return;
               }
-              statusCallback(import_js_sdk_common8.subsystem.DataSourceState.Valid);
+              statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Valid);
             } catch (e) {
               (_e = this._logger) == null ? void 0 : _e.error("Response contained invalid data");
               (_f = this._logger) == null ? void 0 : _f.debug(`${err} - Body follows: ${body}`);
@@ -25403,9 +26227,9 @@ var require_dist = __commonJS({
                 return;
               }
               statusCallback(
-                import_js_sdk_common8.subsystem.DataSourceState.Interrupted,
-                new import_js_sdk_common8.LDPollingError(
-                  import_js_sdk_common8.DataSourceErrorKind.InvalidData,
+                import_js_sdk_common11.subsystem.DataSourceState.Interrupted,
+                new import_js_sdk_common11.LDPollingError(
+                  import_js_sdk_common11.DataSourceErrorKind.InvalidData,
                   "Malformed data in polling response"
                 )
               );
@@ -25421,7 +26245,7 @@ var require_dist = __commonJS({
       }
       start(dataCallback, statusCallback, selectorGetter) {
         this._statusCallback = statusCallback;
-        statusCallback(import_js_sdk_common8.subsystem.DataSourceState.Initializing);
+        statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Initializing);
         this._poll(dataCallback, statusCallback, selectorGetter);
       }
       stop() {
@@ -25430,12 +26254,12 @@ var require_dist = __commonJS({
           clearTimeout(this._timeoutHandle);
           this._timeoutHandle = void 0;
         }
-        (_a = this._statusCallback) == null ? void 0 : _a.call(this, import_js_sdk_common8.subsystem.DataSourceState.Closed);
+        (_a = this._statusCallback) == null ? void 0 : _a.call(this, import_js_sdk_common11.subsystem.DataSourceState.Closed);
         this._stopped = true;
         this._statusCallback = void 0;
       }
     };
-    var import_js_sdk_common9 = require_cjs();
+    var import_js_sdk_common12 = require_cjs();
     var Requestor = class {
       constructor(config, _requests, baseHeaders, _path = "/sdk/latest-all", _logger, serviceEndpointsOverride) {
         this._requests = _requests;
@@ -25460,10 +26284,14 @@ var require_dist = __commonJS({
         if (res.status === 304 && cacheEntry) {
           return { res, body: cacheEntry.body };
         }
-        const etag = res.headers.get("etag");
         const body = await res.text();
-        if (etag) {
-          this._eTagCache[requestUrl] = { etag, body };
+        if (res.status === 200) {
+          const etag = res.headers.get("etag");
+          if (etag) {
+            this._eTagCache[requestUrl] = { etag, body };
+          } else {
+            delete this._eTagCache[requestUrl];
+          }
         }
         return { res, body };
       }
@@ -25474,7 +26302,7 @@ var require_dist = __commonJS({
           headers: this._headers,
           timeout: this._timeoutMs
         };
-        const uri = (0, import_js_sdk_common9.getPollingUri)(this._serviceEndpoints, this._path, queryParams);
+        const uri = (0, import_js_sdk_common12.getPollingUri)(this._serviceEndpoints, this._path, queryParams);
         (_a = this._logger) == null ? void 0 : _a.debug(`Requestor making request to uri: ${uri}`);
         try {
           const { res, body } = await this._requestWithETagCache(uri, options);
@@ -25482,12 +26310,12 @@ var require_dist = __commonJS({
           const fallbackToFDv1 = res.headers.get(`x-ld-fd-fallback`) === `true`;
           const responseHeaders = Object.fromEntries(res.headers.entries());
           if (res.status !== 200 && res.status !== 304) {
-            const err = fallbackToFDv1 ? new import_js_sdk_common9.LDFlagDeliveryFallbackError(
-              import_js_sdk_common9.DataSourceErrorKind.ErrorResponse,
+            const err = fallbackToFDv1 ? new import_js_sdk_common12.LDFlagDeliveryFallbackError(
+              import_js_sdk_common12.DataSourceErrorKind.ErrorResponse,
               `Response header indicates to fallback to FDv1.`,
               res.status
-            ) : new import_js_sdk_common9.LDPollingError(
-              import_js_sdk_common9.DataSourceErrorKind.ErrorResponse,
+            ) : new import_js_sdk_common12.LDPollingError(
+              import_js_sdk_common12.DataSourceErrorKind.ErrorResponse,
               `Unexpected status code: ${res.status}`,
               res.status
             );
@@ -25499,7 +26327,7 @@ var require_dist = __commonJS({
         }
       }
     };
-    var import_js_sdk_common10 = require_cjs();
+    var import_js_sdk_common13 = require_cjs();
     var StreamingProcessor = class {
       constructor(clientContext, streamUriPath, parameters, _listeners, baseHeaders, _diagnosticsManager, _errorHandler, _streamInitialReconnectDelay = 1) {
         this._listeners = _listeners;
@@ -25513,12 +26341,12 @@ var require_dist = __commonJS({
         this._headers = __spreadValues({}, baseHeaders);
         this._logger = logger;
         this._requests = requests;
-        this._streamUri = (0, import_js_sdk_common10.getStreamingUri)(
+        this._streamUri = (0, import_js_sdk_common13.getStreamingUri)(
           basicConfiguration.serviceEndpoints,
           streamUriPath,
           parameters
         );
-        this._retryState = (0, import_js_sdk_common10.forStreaming)(1e3 * this._streamInitialReconnectDelay);
+        this._retryState = (0, import_js_sdk_common13.forStreaming)(1e3 * this._streamInitialReconnectDelay);
       }
       _logConnectionStarted() {
         this._connectionAttemptStartTime = Date.now();
@@ -25544,10 +26372,10 @@ var require_dist = __commonJS({
        */
       _retryAndHandleError(err) {
         var _a, _b;
-        const kind = err.status !== void 0 ? (0, import_js_sdk_common10.classifyHttpStatus)(err.status) : (0, import_js_sdk_common10.classifyTransportFailure)();
+        const kind = err.status !== void 0 ? (0, import_js_sdk_common13.classifyHttpStatus)(err.status) : (0, import_js_sdk_common13.classifyTransportFailure)();
         this._retryState.recordFailure(kind);
         this._logConnectionResult(false);
-        const message = (0, import_js_sdk_common10.httpErrorMessage)(err, "streaming request", "will retry");
+        const message = (0, import_js_sdk_common13.httpErrorMessage)(err, "streaming request", "will retry");
         if (kind === "unexpected") {
           (_a = this._logger) == null ? void 0 : _a.error(message);
         } else {
@@ -25641,7 +26469,7 @@ var require_dist = __commonJS({
         this.stop();
       }
     };
-    var import_js_sdk_common11 = require_cjs();
+    var import_js_sdk_common14 = require_cjs();
     var StreamingProcessorFDv2 = class {
       constructor(clientContext, _streamUriPath, _parameters, baseHeaders, _diagnosticsManager, _streamInitialReconnectDelay = 1, serviceEndpointsOverride) {
         this._streamUriPath = _streamUriPath;
@@ -25681,36 +26509,39 @@ var require_dist = __commonJS({
       _retryAndHandleError(err, statusCallback) {
         var _a, _b, _c;
         if (((_a = err.headers) == null ? void 0 : _a[`x-ld-fd-fallback`]) === `true`) {
-          const fallbackErr = new import_js_sdk_common11.LDFlagDeliveryFallbackError(
-            import_js_sdk_common11.DataSourceErrorKind.ErrorResponse,
+          const fallbackErr = new import_js_sdk_common14.LDFlagDeliveryFallbackError(
+            import_js_sdk_common14.DataSourceErrorKind.ErrorResponse,
             `Response header indicates to fallback to FDv1`,
             err.status
           );
-          statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Closed, fallbackErr);
+          statusCallback(import_js_sdk_common14.subsystem.DataSourceState.Closed, fallbackErr);
           return false;
         }
-        if (!(0, import_js_sdk_common11.shouldRetry)(err)) {
-          (_b = this._logger) == null ? void 0 : _b.error((0, import_js_sdk_common11.httpErrorMessage)(err, "streaming request"));
+        if (!(0, import_js_sdk_common14.shouldRetry)(err)) {
+          (_b = this._logger) == null ? void 0 : _b.error((0, import_js_sdk_common14.httpErrorMessage)(err, "streaming request"));
           this._logConnectionResult(false);
           statusCallback(
-            import_js_sdk_common11.subsystem.DataSourceState.Closed,
-            new import_js_sdk_common11.LDStreamingError(import_js_sdk_common11.DataSourceErrorKind.ErrorResponse, err.message, err.status, false)
+            import_js_sdk_common14.subsystem.DataSourceState.Closed,
+            new import_js_sdk_common14.LDStreamingError(import_js_sdk_common14.DataSourceErrorKind.ErrorResponse, err.message, err.status, false)
           );
           return false;
         }
-        (_c = this._logger) == null ? void 0 : _c.warn((0, import_js_sdk_common11.httpErrorMessage)(err, "streaming request", "will retry"));
+        (_c = this._logger) == null ? void 0 : _c.warn((0, import_js_sdk_common14.httpErrorMessage)(err, "streaming request", "will retry"));
         this._logConnectionResult(false);
         this._logConnectionAttempt();
-        statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Interrupted);
+        statusCallback(import_js_sdk_common14.subsystem.DataSourceState.Interrupted);
         return true;
       }
       start(dataCallback, statusCallback, selectorGetter) {
         var _a;
         this._logConnectionAttempt();
-        statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Initializing);
-        const selector = selectorGetter == null ? void 0 : selectorGetter();
-        const params = selector ? [...this._parameters, { key: "basis", value: selector }] : this._parameters;
-        const uri = (0, import_js_sdk_common11.getStreamingUri)(this._serviceEndpoints, this._streamUriPath, params);
+        statusCallback(import_js_sdk_common14.subsystem.DataSourceState.Initializing);
+        const buildStreamUri = () => {
+          const selector = selectorGetter == null ? void 0 : selectorGetter();
+          const params = selector ? [...this._parameters, { key: "basis", value: selector }] : this._parameters;
+          return (0, import_js_sdk_common14.getStreamingUri)(this._serviceEndpoints, this._streamUriPath, params);
+        };
+        const uri = buildStreamUri();
         (_a = this._logger) == null ? void 0 : _a.debug(`Streaming processor opening event source to uri: ${uri}`);
         let fallbackRequested = false;
         const eventSource = this._requests.createEventSource(uri, {
@@ -25718,7 +26549,8 @@ var require_dist = __commonJS({
           errorFilter: (error2) => this._retryAndHandleError(error2, statusCallback),
           initialRetryDelayMillis: 1e3 * this._streamInitialReconnectDelay,
           readTimeoutMillis: 5 * 60 * 1e3,
-          retryResetIntervalMillis: 60 * 1e3
+          retryResetIntervalMillis: 60 * 1e3,
+          urlBuilder: buildStreamUri
         });
         this._eventSource = eventSource;
         eventSource.onclose = () => {
@@ -25730,17 +26562,17 @@ var require_dist = __commonJS({
         eventSource.onopen = (e) => {
           var _a2, _b;
           (_a2 = this._logger) == null ? void 0 : _a2.info("Opened LaunchDarkly stream connection");
-          this._initMetadata = import_js_sdk_common11.internal.initMetadataFromHeaders(e.headers);
+          this._initMetadata = import_js_sdk_common14.internal.initMetadataFromHeaders(e.headers);
           if (((_b = e.headers) == null ? void 0 : _b[`x-ld-fd-fallback`]) === `true`) {
             fallbackRequested = true;
           }
-          statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Valid);
+          statusCallback(import_js_sdk_common14.subsystem.DataSourceState.Valid);
         };
         eventSource.onretrying = (e) => {
           var _a2;
           (_a2 = this._logger) == null ? void 0 : _a2.info(`Will retry stream connection in ${e.delayMillis} milliseconds`);
         };
-        const payloadReader = new import_js_sdk_common11.internal.PayloadStreamReader(
+        const payloadReader = new import_js_sdk_common14.internal.PayloadStreamReader(
           eventSource,
           {
             flag: (flag) => {
@@ -25755,16 +26587,16 @@ var require_dist = __commonJS({
           (errorKind, message) => {
             var _a2;
             if (fallbackRequested) {
-              const fallbackErr = new import_js_sdk_common11.LDFlagDeliveryFallbackError(
-                import_js_sdk_common11.DataSourceErrorKind.ErrorResponse,
+              const fallbackErr = new import_js_sdk_common14.LDFlagDeliveryFallbackError(
+                import_js_sdk_common14.DataSourceErrorKind.ErrorResponse,
                 `Response header indicates to fallback to FDv1`
               );
               (_a2 = this._logger) == null ? void 0 : _a2.warn(fallbackErr.message);
-              statusCallback(import_js_sdk_common11.subsystem.DataSourceState.Closed, fallbackErr);
+              statusCallback(import_js_sdk_common14.subsystem.DataSourceState.Closed, fallbackErr);
             } else {
               statusCallback(
-                import_js_sdk_common11.subsystem.DataSourceState.Interrupted,
-                new import_js_sdk_common11.LDStreamingError(errorKind, message)
+                import_js_sdk_common14.subsystem.DataSourceState.Interrupted,
+                new import_js_sdk_common14.LDStreamingError(errorKind, message)
               );
             }
             this.stop();
@@ -25782,7 +26614,7 @@ var require_dist = __commonJS({
             data.fallbackToFDv1 = true;
             (_a2 = this._logger) == null ? void 0 : _a2.warn(`Response header indicates to fallback to FDv1`);
           }
-          dataCallback(payload.type === "full", data);
+          dataCallback(payload.type === "full" && !!payload.state, data);
           if (fallbackRequested) {
             this.stop();
           }
@@ -25798,10 +26630,19 @@ var require_dist = __commonJS({
       }
     };
     var TransactionalDataSourceUpdates = class {
-      constructor(_featureStore, _hasEventListeners, _onChange) {
+      /**
+       * @param _featureStore The store the data is written to.
+       * @param _hasEventListeners Reports whether anything listens for flag changes.
+       * @param _onChange Receives the key of each flag whose evaluation may have changed.
+       * @param _externalDependencies Dependencies of definitions the data system does not hold. The
+       * override layer supplies its entries' dependencies, so that a change to a LaunchDarkly item
+       * also notifies the overridden flags that reference it.
+       */
+      constructor(_featureStore, _hasEventListeners, _onChange, _externalDependencies) {
         this._featureStore = _featureStore;
         this._hasEventListeners = _hasEventListeners;
         this._onChange = _onChange;
+        this._externalDependencies = _externalDependencies;
         this._dependencyTracker = new DependencyTracker();
       }
       init(allData, callback, initMetadata) {
@@ -25847,9 +26688,9 @@ var require_dist = __commonJS({
                     const newDataForKind = data[namespace];
                     let iterateData;
                     if (basis) {
-                      iterateData = __spreadValues(__spreadValues({}, oldDataForKind), newDataForKind);
+                      iterateData = Object.assign(/* @__PURE__ */ Object.create(null), oldDataForKind, newDataForKind);
                     } else {
-                      iterateData = __spreadValues({}, newDataForKind);
+                      iterateData = Object.assign(/* @__PURE__ */ Object.create(null), newDataForKind);
                     }
                     Object.keys(iterateData).forEach((key) => {
                       this.addIfModified(
@@ -25884,10 +26725,39 @@ var require_dist = __commonJS({
         doApplyChanges(oldData);
       }
       addIfModified(namespace, key, oldValue, newValue, toDataSet) {
-        if (newValue && oldValue && newValue.version <= oldValue.version) {
+        if (newValue && oldValue && newValue.version === oldValue.version) {
           return;
         }
-        this._dependencyTracker.updateModifiedItems(toDataSet, namespace, key);
+        this._addAffectedItems(toDataSet, namespace, key);
+      }
+      /**
+       * Adds the modified item and everything that depends on it to the set. The LaunchDarkly data
+       * and the external dependencies each know their own edges, and a chain can cross between them
+       * in either direction: an overridden flag can reference a LaunchDarkly segment, and a
+       * LaunchDarkly flag can have an overridden prerequisite. Each newly reached item is therefore
+       * expanded through both until nothing new is found.
+       */
+      _addAffectedItems(toDataSet, namespace, key) {
+        if (!this._externalDependencies) {
+          this._dependencyTracker.updateModifiedItems(toDataSet, namespace, key);
+          return;
+        }
+        const pending = [[namespace, key]];
+        while (pending.length > 0) {
+          const [pendingNamespace, pendingKey] = pending.pop();
+          const viaData = new NamespacedDataSet();
+          this._dependencyTracker.updateModifiedItems(viaData, pendingNamespace, pendingKey);
+          const viaExternal = new NamespacedDataSet();
+          this._externalDependencies.updateModifiedItems(viaExternal, pendingNamespace, pendingKey);
+          [viaData, viaExternal].forEach((reached) => {
+            reached.enumerate((reachedNamespace, reachedKey) => {
+              if (!toDataSet.get(reachedNamespace, reachedKey)) {
+                toDataSet.set(reachedNamespace, reachedKey, true);
+                pending.push([reachedNamespace, reachedKey]);
+              }
+            });
+          });
+        }
       }
       sendChangeEvents(dataSet) {
         dataSet.enumerate((namespace, key) => {
@@ -25897,41 +26767,41 @@ var require_dist = __commonJS({
         });
       }
     };
-    var import_js_sdk_common13 = require_cjs();
-    var import_js_sdk_common12 = require_cjs();
+    var import_js_sdk_common16 = require_cjs();
+    var import_js_sdk_common15 = require_cjs();
     var validations = {
-      baseUri: import_js_sdk_common12.TypeValidators.String,
-      streamUri: import_js_sdk_common12.TypeValidators.String,
-      eventsUri: import_js_sdk_common12.TypeValidators.String,
-      timeout: import_js_sdk_common12.TypeValidators.numberWithMin(1),
-      capacity: import_js_sdk_common12.TypeValidators.Number,
-      logger: import_js_sdk_common12.TypeValidators.Object,
-      featureStore: import_js_sdk_common12.TypeValidators.ObjectOrFactory,
-      dataSystem: import_js_sdk_common12.TypeValidators.Object,
-      bigSegments: import_js_sdk_common12.TypeValidators.Object,
-      updateProcessor: import_js_sdk_common12.TypeValidators.ObjectOrFactory,
-      flushInterval: import_js_sdk_common12.TypeValidators.Number,
-      pollInterval: import_js_sdk_common12.TypeValidators.numberWithMin(30),
-      proxyOptions: import_js_sdk_common12.TypeValidators.Object,
-      offline: import_js_sdk_common12.TypeValidators.Boolean,
-      stream: import_js_sdk_common12.TypeValidators.Boolean,
-      streamInitialReconnectDelay: import_js_sdk_common12.TypeValidators.Number,
-      useLdd: import_js_sdk_common12.TypeValidators.Boolean,
-      sendEvents: import_js_sdk_common12.TypeValidators.Boolean,
-      allAttributesPrivate: import_js_sdk_common12.TypeValidators.Boolean,
-      privateAttributes: import_js_sdk_common12.TypeValidators.StringArray,
-      contextKeysCapacity: import_js_sdk_common12.TypeValidators.Number,
-      contextKeysFlushInterval: import_js_sdk_common12.TypeValidators.Number,
-      tlsParams: import_js_sdk_common12.TypeValidators.Object,
-      diagnosticOptOut: import_js_sdk_common12.TypeValidators.Boolean,
-      diagnosticRecordingInterval: import_js_sdk_common12.TypeValidators.numberWithMin(60),
-      wrapperName: import_js_sdk_common12.TypeValidators.String,
-      wrapperVersion: import_js_sdk_common12.TypeValidators.String,
-      application: import_js_sdk_common12.TypeValidators.Object,
-      payloadFilterKey: import_js_sdk_common12.TypeValidators.stringMatchingRegex(/^[a-zA-Z0-9](\w|\.|-)*$/),
-      hooks: import_js_sdk_common12.TypeValidators.createTypeArray("Hook[]", {}),
-      enableEventCompression: import_js_sdk_common12.TypeValidators.Boolean,
-      dataSourceOptionsType: import_js_sdk_common12.TypeValidators.String
+      baseUri: import_js_sdk_common15.TypeValidators.String,
+      streamUri: import_js_sdk_common15.TypeValidators.String,
+      eventsUri: import_js_sdk_common15.TypeValidators.String,
+      timeout: import_js_sdk_common15.TypeValidators.numberWithMin(1),
+      capacity: import_js_sdk_common15.TypeValidators.Number,
+      logger: import_js_sdk_common15.TypeValidators.Object,
+      featureStore: import_js_sdk_common15.TypeValidators.ObjectOrFactory,
+      dataSystem: import_js_sdk_common15.TypeValidators.Object,
+      bigSegments: import_js_sdk_common15.TypeValidators.Object,
+      updateProcessor: import_js_sdk_common15.TypeValidators.ObjectOrFactory,
+      flushInterval: import_js_sdk_common15.TypeValidators.Number,
+      pollInterval: import_js_sdk_common15.TypeValidators.numberWithMin(30),
+      proxyOptions: import_js_sdk_common15.TypeValidators.Object,
+      offline: import_js_sdk_common15.TypeValidators.Boolean,
+      stream: import_js_sdk_common15.TypeValidators.Boolean,
+      streamInitialReconnectDelay: import_js_sdk_common15.TypeValidators.Number,
+      useLdd: import_js_sdk_common15.TypeValidators.Boolean,
+      sendEvents: import_js_sdk_common15.TypeValidators.Boolean,
+      allAttributesPrivate: import_js_sdk_common15.TypeValidators.Boolean,
+      privateAttributes: import_js_sdk_common15.TypeValidators.StringArray,
+      contextKeysCapacity: import_js_sdk_common15.TypeValidators.Number,
+      contextKeysFlushInterval: import_js_sdk_common15.TypeValidators.Number,
+      tlsParams: import_js_sdk_common15.TypeValidators.Object,
+      diagnosticOptOut: import_js_sdk_common15.TypeValidators.Boolean,
+      diagnosticRecordingInterval: import_js_sdk_common15.TypeValidators.numberWithMin(60),
+      wrapperName: import_js_sdk_common15.TypeValidators.String,
+      wrapperVersion: import_js_sdk_common15.TypeValidators.String,
+      application: import_js_sdk_common15.TypeValidators.Object,
+      payloadFilterKey: import_js_sdk_common15.TypeValidators.stringMatchingRegex(/^[a-zA-Z0-9](\w|\.|-)*$/),
+      hooks: import_js_sdk_common15.TypeValidators.createTypeArray("Hook[]", {}),
+      enableEventCompression: import_js_sdk_common15.TypeValidators.Boolean,
+      dataSourceOptionsType: import_js_sdk_common15.TypeValidators.String
     };
     var DEFAULT_POLL_INTERVAL = 30;
     var DEFAULT_STREAM_RECONNECT_DELAY = 1;
@@ -25954,7 +26824,7 @@ var require_dist = __commonJS({
     var defaultValues = {
       baseUri: "https://sdk.launchdarkly.com",
       streamUri: "https://stream.launchdarkly.com",
-      eventsUri: import_js_sdk_common12.ServiceEndpoints.DEFAULT_EVENTS,
+      eventsUri: import_js_sdk_common15.ServiceEndpoints.DEFAULT_EVENTS,
       stream: true,
       streamInitialReconnectDelay: DEFAULT_STREAM_RECONNECT_DELAY,
       sendEvents: true,
@@ -25984,15 +26854,15 @@ var require_dist = __commonJS({
         if (validator) {
           if (!validator.is(optionValue)) {
             if (validator.getType() === "boolean") {
-              errors.push(import_js_sdk_common12.OptionMessages.wrongOptionTypeBoolean(optionName, typeof optionValue));
+              errors.push(import_js_sdk_common15.OptionMessages.wrongOptionTypeBoolean(optionName, typeof optionValue));
               validatedOptions[optionName] = !!optionValue;
-            } else if (validator instanceof import_js_sdk_common12.NumberWithMinimum && import_js_sdk_common12.TypeValidators.Number.is(optionValue)) {
+            } else if (validator instanceof import_js_sdk_common15.NumberWithMinimum && import_js_sdk_common15.TypeValidators.Number.is(optionValue)) {
               const { min } = validator;
-              errors.push(import_js_sdk_common12.OptionMessages.optionBelowMinimum(optionName, optionValue, min));
+              errors.push(import_js_sdk_common15.OptionMessages.optionBelowMinimum(optionName, optionValue, min));
               validatedOptions[optionName] = min;
             } else {
               errors.push(
-                import_js_sdk_common12.OptionMessages.wrongOptionType(optionName, validator.getType(), typeof optionValue)
+                import_js_sdk_common15.OptionMessages.wrongOptionType(optionName, validator.getType(), typeof optionValue)
               );
               validatedOptions[optionName] = defaultValues[optionName];
             }
@@ -26000,7 +26870,7 @@ var require_dist = __commonJS({
             validatedOptions[optionName] = optionValue;
           }
         } else {
-          (_a = options.logger) == null ? void 0 : _a.warn(import_js_sdk_common12.OptionMessages.unknownOption(optionName));
+          (_a = options.logger) == null ? void 0 : _a.warn(import_js_sdk_common15.OptionMessages.unknownOption(optionName));
         }
       });
       return { errors, validatedOptions };
@@ -26015,18 +26885,18 @@ var require_dist = __commonJS({
         return;
       }
       if (!streamingEndpointSpecified && validatedOptions.stream) {
-        (_a = validatedOptions.logger) == null ? void 0 : _a.warn(import_js_sdk_common12.OptionMessages.partialEndpoint("streamUri"));
+        (_a = validatedOptions.logger) == null ? void 0 : _a.warn(import_js_sdk_common15.OptionMessages.partialEndpoint("streamUri"));
       }
       if (!pollingEndpointSpecified) {
-        (_b = validatedOptions.logger) == null ? void 0 : _b.warn(import_js_sdk_common12.OptionMessages.partialEndpoint("baseUri"));
+        (_b = validatedOptions.logger) == null ? void 0 : _b.warn(import_js_sdk_common15.OptionMessages.partialEndpoint("baseUri"));
       }
       if (!eventEndpointSpecified && validatedOptions.sendEvents) {
-        (_c = validatedOptions.logger) == null ? void 0 : _c.warn(import_js_sdk_common12.OptionMessages.partialEndpoint("eventsUri"));
+        (_c = validatedOptions.logger) == null ? void 0 : _c.warn(import_js_sdk_common15.OptionMessages.partialEndpoint("eventsUri"));
       }
     }
     var fdv1FallbackValidations = {
-      baseUri: import_js_sdk_common12.TypeValidators.String,
-      pollInterval: import_js_sdk_common12.TypeValidators.numberWithMin(30)
+      baseUri: import_js_sdk_common15.TypeValidators.String,
+      pollInterval: import_js_sdk_common15.TypeValidators.numberWithMin(30)
     };
     function validateFDv1FallbackOptions(options) {
       const errors = [];
@@ -26035,14 +26905,14 @@ var require_dist = __commonJS({
         const optionValue = options[optionName];
         const validator = fdv1FallbackValidations[optionName];
         if (!validator) {
-          errors.push(import_js_sdk_common12.OptionMessages.unknownOption(`dataSystem.fdv1Fallback.${optionName}`));
+          errors.push(import_js_sdk_common15.OptionMessages.unknownOption(`dataSystem.fdv1Fallback.${optionName}`));
           return;
         }
         if (!validator.is(optionValue)) {
-          if (validator instanceof import_js_sdk_common12.NumberWithMinimum && import_js_sdk_common12.TypeValidators.Number.is(optionValue)) {
+          if (validator instanceof import_js_sdk_common15.NumberWithMinimum && import_js_sdk_common15.TypeValidators.Number.is(optionValue)) {
             const { min } = validator;
             errors.push(
-              import_js_sdk_common12.OptionMessages.optionBelowMinimum(
+              import_js_sdk_common15.OptionMessages.optionBelowMinimum(
                 `dataSystem.fdv1Fallback.${optionName}`,
                 optionValue,
                 min
@@ -26051,7 +26921,7 @@ var require_dist = __commonJS({
             validatedOptions[optionName] = min;
           } else {
             errors.push(
-              import_js_sdk_common12.OptionMessages.wrongOptionType(
+              import_js_sdk_common15.OptionMessages.wrongOptionType(
                 `dataSystem.fdv1Fallback.${optionName}`,
                 validator.getType(),
                 typeof optionValue
@@ -26069,15 +26939,15 @@ var require_dist = __commonJS({
         return [];
       }
       delete validatedDataSource.baseUri;
-      return [import_js_sdk_common12.OptionMessages.unknownOption("dataSystem.dataSource.baseUri")];
+      return [import_js_sdk_common15.OptionMessages.unknownOption("dataSystem.dataSource.baseUri")];
     }
     function validateDataSystemOptions(options) {
       const allErrors = [];
       const validatedOptions = __spreadValues({}, options);
-      if (options.persistentStore && !import_js_sdk_common12.TypeValidators.ObjectOrFactory.is(options.persistentStore)) {
+      if (options.persistentStore && !import_js_sdk_common15.TypeValidators.ObjectOrFactory.is(options.persistentStore)) {
         validatedOptions.persistentStore = void 0;
         allErrors.push(
-          import_js_sdk_common12.OptionMessages.wrongOptionType(
+          import_js_sdk_common15.OptionMessages.wrongOptionType(
             "persistentStore",
             "LDFeatureStore",
             typeof options.persistentStore
@@ -26085,7 +26955,7 @@ var require_dist = __commonJS({
         );
       }
       if (options.fdv1Fallback !== void 0 && options.fdv1Fallback !== null) {
-        if (import_js_sdk_common12.TypeValidators.Object.is(options.fdv1Fallback)) {
+        if (import_js_sdk_common15.TypeValidators.Object.is(options.fdv1Fallback)) {
           const { errors: fbErrors, validatedOptions: fbValidated } = validateFDv1FallbackOptions(
             options.fdv1Fallback
           );
@@ -26094,13 +26964,25 @@ var require_dist = __commonJS({
         } else {
           validatedOptions.fdv1Fallback = void 0;
           allErrors.push(
-            import_js_sdk_common12.OptionMessages.wrongOptionType(
+            import_js_sdk_common15.OptionMessages.wrongOptionType(
               "dataSystem.fdv1Fallback",
               "FDv1FallbackConfiguration",
               typeof options.fdv1Fallback
             )
           );
         }
+      }
+      if (options.overrides === null) {
+        validatedOptions.overrides = void 0;
+      } else if (options.overrides !== void 0 && !import_js_sdk_common15.TypeValidators.ObjectOrFactory.is(options.overrides)) {
+        validatedOptions.overrides = void 0;
+        allErrors.push(
+          import_js_sdk_common15.OptionMessages.wrongOptionType(
+            "dataSystem.overrides",
+            "LDOverrideSourceOptions",
+            typeof options.overrides
+          )
+        );
       }
       if (options.dataSource) {
         let errors;
@@ -26129,7 +27011,7 @@ var require_dist = __commonJS({
         } else {
           validatedDataSourceOptions = defaultStandardDataSourceOptions;
           errors = [
-            import_js_sdk_common12.OptionMessages.wrongOptionType(
+            import_js_sdk_common15.OptionMessages.wrongOptionType(
               "dataSource",
               "DataSourceOptions",
               typeof options.dataSource
@@ -26145,7 +27027,7 @@ var require_dist = __commonJS({
     }
     var Configuration = class {
       constructor(options = {}, internalOptions = {}) {
-        var _a;
+        var _a, _b;
         options = options || {};
         this.logger = options.logger;
         const { errors, validatedOptions: topLevelResult } = validateTypesAndNames(
@@ -26167,19 +27049,20 @@ var require_dist = __commonJS({
             dataSource: validatedDSOptions.dataSource,
             useLdd: validatedDSOptions.useLdd,
             fdv1Fallback: validatedDSOptions.fdv1Fallback,
+            overrides: validatedDSOptions.overrides,
             featureStoreFactory: (clientContext) => {
               const { persistentStore } = validatedDSOptions;
               let store;
               if (persistentStore === void 0) {
                 store = new InMemoryFeatureStore();
-              } else if (import_js_sdk_common12.TypeValidators.Function.is(persistentStore)) {
+              } else if (import_js_sdk_common15.TypeValidators.Function.is(persistentStore)) {
                 store = persistentStore(
                   clientContext
                 );
               } else {
                 store = persistentStore;
               }
-              if (import_js_sdk_common12.TypeValidators.Function.is(store.applyChanges)) {
+              if (import_js_sdk_common15.TypeValidators.Function.is(store.applyChanges)) {
                 return store;
               }
               return new TransactionalFeatureStore(store, this.logger);
@@ -26190,14 +27073,20 @@ var require_dist = __commonJS({
             (_a2 = this.logger) == null ? void 0 : _a2.warn(error2);
           });
         }
-        this.serviceEndpoints = new import_js_sdk_common12.ServiceEndpoints(
+        const payloadFilterKey = this.dataSystem ? void 0 : validatedOptions.payloadFilterKey;
+        if (this.dataSystem && validatedOptions.payloadFilterKey !== void 0) {
+          (_a = this.logger) == null ? void 0 : _a.warn(
+            "Payload filtering is not supported with the FDv2 data system; the configured payload filter has no effect on FDv2 requests"
+          );
+        }
+        this.serviceEndpoints = new import_js_sdk_common15.ServiceEndpoints(
           validatedOptions.streamUri,
           validatedOptions.baseUri,
           validatedOptions.eventsUri,
           internalOptions.analyticsEventPath,
           internalOptions.diagnosticEventPath,
           internalOptions.includeAuthorizationHeader,
-          validatedOptions.payloadFilterKey
+          payloadFilterKey
         );
         this.eventsCapacity = validatedOptions.capacity;
         this.timeout = validatedOptions.timeout;
@@ -26217,23 +27106,23 @@ var require_dist = __commonJS({
         this.tlsParams = validatedOptions.tlsParams;
         this.diagnosticOptOut = validatedOptions.diagnosticOptOut;
         this.wrapperName = validatedOptions.wrapperName;
-        this.payloadFilterKey = validatedOptions.payloadFilterKey;
+        this.payloadFilterKey = payloadFilterKey;
         this.wrapperVersion = validatedOptions.wrapperVersion;
-        this.tags = new import_js_sdk_common12.ApplicationTags(validatedOptions);
+        this.tags = new import_js_sdk_common15.ApplicationTags(validatedOptions);
         this.diagnosticRecordingInterval = validatedOptions.diagnosticRecordingInterval;
-        if (import_js_sdk_common12.TypeValidators.Function.is(validatedOptions.updateProcessor)) {
+        if (import_js_sdk_common15.TypeValidators.Function.is(validatedOptions.updateProcessor)) {
           this.updateProcessorFactory = validatedOptions.updateProcessor;
         } else {
           this.updateProcessorFactory = () => validatedOptions.updateProcessor;
         }
-        if (import_js_sdk_common12.TypeValidators.Function.is(validatedOptions.featureStore)) {
+        if (import_js_sdk_common15.TypeValidators.Function.is(validatedOptions.featureStore)) {
           this.featureStoreFactory = validatedOptions.featureStore;
         } else {
           this.featureStoreFactory = () => validatedOptions.featureStore;
         }
         this.hooks = validatedOptions.hooks;
         this.enableEventCompression = validatedOptions.enableEventCompression;
-        this.getImplementationHooks = (_a = internalOptions.getImplementationHooks) != null ? _a : (() => []);
+        this.getImplementationHooks = (_b = internalOptions.getImplementationHooks) != null ? _b : (() => []);
         this.applicationInfo = validatedOptions.application;
       }
     };
@@ -26242,20 +27131,20 @@ var require_dist = __commonJS({
       let pollingIntervalMillis;
       if ((_a = config.dataSystem) == null ? void 0 : _a.dataSource) {
         if ((isStandardOptions(config.dataSystem.dataSource) || isPollingOnlyOptions(config.dataSystem.dataSource)) && config.dataSystem.dataSource.pollInterval) {
-          pollingIntervalMillis = (0, import_js_sdk_common13.secondsToMillis)(config.dataSystem.dataSource.pollInterval);
+          pollingIntervalMillis = (0, import_js_sdk_common16.secondsToMillis)(config.dataSystem.dataSource.pollInterval);
         }
       } else {
-        pollingIntervalMillis = (0, import_js_sdk_common13.secondsToMillis)(config.pollInterval);
+        pollingIntervalMillis = (0, import_js_sdk_common16.secondsToMillis)(config.pollInterval);
       }
       let reconnectTimeMillis;
       if ((_b = config.dataSystem) == null ? void 0 : _b.dataSource) {
         if ((isStandardOptions(config.dataSystem.dataSource) || isStreamingOnlyOptions(config.dataSystem.dataSource)) && config.dataSystem.dataSource.streamInitialReconnectDelay) {
-          reconnectTimeMillis = (0, import_js_sdk_common13.secondsToMillis)(
+          reconnectTimeMillis = (0, import_js_sdk_common16.secondsToMillis)(
             config.dataSystem.dataSource.streamInitialReconnectDelay
           );
         }
       } else {
-        reconnectTimeMillis = (0, import_js_sdk_common13.secondsToMillis)(config.streamInitialReconnectDelay);
+        reconnectTimeMillis = (0, import_js_sdk_common16.secondsToMillis)(config.streamInitialReconnectDelay);
       }
       let streamDisabled;
       if ((_c = config.dataSystem) == null ? void 0 : _c.dataSource) {
@@ -26270,12 +27159,12 @@ var require_dist = __commonJS({
         eventsCapacity: config.eventsCapacity,
         // Node doesn't distinguish between these two kinds of timeouts. It is unlikely other web
         // based implementations would be able to either.
-        connectTimeoutMillis: (0, import_js_sdk_common13.secondsToMillis)(config.timeout),
-        socketTimeoutMillis: (0, import_js_sdk_common13.secondsToMillis)(config.timeout),
-        eventsFlushIntervalMillis: (0, import_js_sdk_common13.secondsToMillis)(config.flushInterval)
+        connectTimeoutMillis: (0, import_js_sdk_common16.secondsToMillis)(config.timeout),
+        socketTimeoutMillis: (0, import_js_sdk_common16.secondsToMillis)(config.timeout),
+        eventsFlushIntervalMillis: (0, import_js_sdk_common16.secondsToMillis)(config.flushInterval)
       }, pollingIntervalMillis ? { pollingIntervalMillis } : null), reconnectTimeMillis ? { reconnectTimeMillis } : null), {
-        contextKeysFlushIntervalMillis: (0, import_js_sdk_common13.secondsToMillis)(config.contextKeysFlushInterval),
-        diagnosticRecordingIntervalMillis: (0, import_js_sdk_common13.secondsToMillis)(config.diagnosticRecordingInterval),
+        contextKeysFlushIntervalMillis: (0, import_js_sdk_common16.secondsToMillis)(config.contextKeysFlushInterval),
+        diagnosticRecordingIntervalMillis: (0, import_js_sdk_common16.secondsToMillis)(config.diagnosticRecordingInterval),
         streamingDisabled: streamDisabled,
         usingRelayDaemon: (_f = (_e = config.dataSystem) == null ? void 0 : _e.useLdd) != null ? _f : config.useLdd,
         offline: config.offline,
@@ -26296,46 +27185,82 @@ var require_dist = __commonJS({
       return res;
     }
     var ITERATION_RECURSION_LIMIT = 50;
-    function seriesAsync(collection, check, all3, index, cb) {
+    var recursionDepth = 0;
+    function defer(step, onError) {
+      Promise.resolve().then(() => {
+        try {
+          step();
+        } catch (err) {
+          if (!onError) {
+            throw err;
+          }
+          onError(err);
+        }
+      });
+    }
+    function seriesAsync(collection, check, all3, index, cb, onError) {
       if (!collection) {
         cb(false);
         return;
       }
-      if (index < (collection == null ? void 0 : collection.length)) {
-        check(collection[index], index, (res) => {
-          if (all3) {
-            if (!res) {
-              cb(false);
+      if (recursionDepth >= ITERATION_RECURSION_LIMIT && index < collection.length) {
+        defer(() => seriesAsync(collection, check, all3, index, cb, onError), onError);
+        return;
+      }
+      for (let i = index; i < collection.length; i += 1) {
+        let inCheck = true;
+        let syncResult;
+        recursionDepth += 1;
+        try {
+          check(collection[i], i, (res) => {
+            if (inCheck) {
+              syncResult = res;
               return;
             }
-          } else if (res) {
-            cb(true);
-            return;
-          }
-          if (collection.length > ITERATION_RECURSION_LIMIT) {
-            Promise.resolve().then(() => {
-              seriesAsync(collection, check, all3, index + 1, cb);
-            });
-          } else {
-            seriesAsync(collection, check, all3, index + 1, cb);
-          }
-        });
-      } else {
-        cb(all3);
+            continueAfter(collection, check, all3, i, res, cb, onError);
+          });
+        } finally {
+          recursionDepth -= 1;
+        }
+        inCheck = false;
+        if (syncResult === void 0) {
+          return;
+        }
+        if (all3 ? !syncResult : syncResult) {
+          cb(!all3);
+          return;
+        }
+      }
+      cb(all3);
+    }
+    function continueAfter(collection, check, all3, index, res, cb, onError) {
+      if (recursionDepth >= ITERATION_RECURSION_LIMIT) {
+        defer(() => continueAfter(collection, check, all3, index, res, cb, onError), onError);
+        return;
+      }
+      recursionDepth += 1;
+      try {
+        if (all3 ? !res : res) {
+          cb(!all3);
+          return;
+        }
+        seriesAsync(collection, check, all3, index + 1, cb, onError);
+      } finally {
+        recursionDepth -= 1;
       }
     }
-    function allSeriesAsync(collection, check, cb) {
-      seriesAsync(collection, check, true, 0, cb);
+    function allSeriesAsync(collection, check, cb, onError) {
+      seriesAsync(collection, check, true, 0, cb, onError);
     }
-    function firstSeriesAsync(collection, check, cb) {
-      seriesAsync(collection, check, false, 0, cb);
+    function firstSeriesAsync(collection, check, cb, onError) {
+      seriesAsync(collection, check, false, 0, cb, onError);
     }
-    function allAsync(collection, check, cb) {
+    function allAsync(collection, check, cb, onError) {
       if (!collection) {
         cb(false);
         return;
       }
-      Promise.all(
+      const completion = Promise.all(
         collection == null ? void 0 : collection.map(
           (item) => new Promise((resolve) => {
             check(item, resolve);
@@ -26344,6 +27269,9 @@ var require_dist = __commonJS({
       ).then((results) => {
         cb(results.every((success) => success));
       });
+      if (onError) {
+        completion.catch(onError);
+      }
     }
     var Reasons = class {
       static prerequisiteFailed(prerequisiteKey) {
@@ -26361,6 +27289,7 @@ var require_dist = __commonJS({
         this.isError = isError;
         this.detail = detail;
         this.message = message;
+        this.overrideAffected = false;
         this.isError = isError;
         this.detail = detail;
         this.message = message;
@@ -26390,6 +27319,7 @@ var require_dist = __commonJS({
         });
       }
     };
+    var import_js_sdk_common21 = require_cjs();
     var import_js_sdk_common17 = require_cjs();
     function valueForBucketing(value) {
       if (typeof value === "string") {
@@ -26433,24 +27363,24 @@ var require_dist = __commonJS({
           const hadContext = context.kinds.indexOf(kindForRollout) >= 0;
           return [0, hadContext];
         }
-        const prefix = seed ? Number(seed) : `${key}.${salt}`;
+        const prefix = !(0, import_js_sdk_common17.isNullish)(seed) ? Number(seed) : `${key}.${salt}`;
         const hashKey = `${prefix}.${bucketableValue}`;
         const hashVal = parseInt(this._sha1Hex(hashKey).substring(0, 15), 16);
         return [hashVal / 1152921504606847e3, true];
       }
     };
-    var import_js_sdk_common15 = require_cjs();
-    var import_js_sdk_common14 = require_cjs();
-    var { ErrorKinds } = import_js_sdk_common14.internal;
-    var KEY_ATTR_REF = new import_js_sdk_common14.AttributeReference("key");
+    var import_js_sdk_common19 = require_cjs();
+    var import_js_sdk_common18 = require_cjs();
+    var { ErrorKinds } = import_js_sdk_common18.internal;
+    var KEY_ATTR_REF = new import_js_sdk_common18.AttributeReference("key");
     function getVariation(flag, index, reason) {
-      if (import_js_sdk_common14.TypeValidators.Number.is(index) && index >= 0 && index < flag.variations.length) {
+      if (import_js_sdk_common18.TypeValidators.Number.is(index) && index >= 0 && index < flag.variations.length) {
         return EvalResult.forSuccess(flag.variations[index], reason, index);
       }
       return EvalResult.forError(ErrorKinds.MalformedFlag, "Invalid variation index in flag");
     }
     function getOffVariation(flag, reason) {
-      if (!import_js_sdk_common14.TypeValidators.Number.is(flag.offVariation)) {
+      if (!import_js_sdk_common18.TypeValidators.Number.is(flag.offVariation)) {
         return EvalResult.forSuccess(null, reason);
       }
       return getVariation(flag, flag.offVariation, reason);
@@ -26475,7 +27405,7 @@ var require_dist = __commonJS({
         return firstResult(flag.targets, (target) => evalTarget(flag, target, context));
       }
       return firstResult(flag.contextTargets, (target) => {
-        if (!target.contextKind || target.contextKind === import_js_sdk_common15.Context.UserKind) {
+        if (!target.contextKind || target.contextKind === import_js_sdk_common19.Context.UserKind) {
           const userTarget = (flag.targets || []).find((ut) => ut.variation === target.variation);
           if (userTarget) {
             return evalTarget(flag, userTarget, context);
@@ -26489,10 +27419,10 @@ var require_dist = __commonJS({
       return `${segment.key}.g${segment.generation}`;
     }
     var import_parse = __toESM2(require_parse2(), 1);
-    var import_js_sdk_common16 = require_cjs();
+    var import_js_sdk_common20 = require_cjs();
     var VERSION_COMPONENTS_REGEX = /^\d+(\.\d+)?(\.\d+)?/;
     function parseSemver(input) {
-      if (import_js_sdk_common16.TypeValidators.String.is(input) && !input.startsWith("v")) {
+      if (import_js_sdk_common20.TypeValidators.String.is(input) && !input.startsWith("v")) {
         const parsed = (0, import_parse.default)(input);
         if (parsed) {
           return parsed;
@@ -26544,19 +27474,19 @@ var require_dist = __commonJS({
     }
     var operators = {
       in: (a, b) => a === b,
-      endsWith: makeOperator((a, b) => a.endsWith(b), import_js_sdk_common16.TypeValidators.String),
-      startsWith: makeOperator((a, b) => a.startsWith(b), import_js_sdk_common16.TypeValidators.String),
+      endsWith: makeOperator((a, b) => a.endsWith(b), import_js_sdk_common20.TypeValidators.String),
+      startsWith: makeOperator((a, b) => a.startsWith(b), import_js_sdk_common20.TypeValidators.String),
       matches: makeOperator(
         (value, pattern) => safeRegexMatch(pattern, value),
-        import_js_sdk_common16.TypeValidators.String
+        import_js_sdk_common20.TypeValidators.String
       ),
-      contains: makeOperator((a, b) => a.indexOf(b) > -1, import_js_sdk_common16.TypeValidators.String),
-      lessThan: makeOperator((a, b) => a < b, import_js_sdk_common16.TypeValidators.Number),
-      lessThanOrEqual: makeOperator((a, b) => a <= b, import_js_sdk_common16.TypeValidators.Number),
-      greaterThan: makeOperator((a, b) => a > b, import_js_sdk_common16.TypeValidators.Number),
-      greaterThanOrEqual: makeOperator((a, b) => a >= b, import_js_sdk_common16.TypeValidators.Number),
-      before: makeOperator((a, b) => a < b, import_js_sdk_common16.TypeValidators.Date, parseDate),
-      after: makeOperator((a, b) => a > b, import_js_sdk_common16.TypeValidators.Date, parseDate),
+      contains: makeOperator((a, b) => a.indexOf(b) > -1, import_js_sdk_common20.TypeValidators.String),
+      lessThan: makeOperator((a, b) => a < b, import_js_sdk_common20.TypeValidators.Number),
+      lessThanOrEqual: makeOperator((a, b) => a <= b, import_js_sdk_common20.TypeValidators.Number),
+      greaterThan: makeOperator((a, b) => a > b, import_js_sdk_common20.TypeValidators.Number),
+      greaterThanOrEqual: makeOperator((a, b) => a >= b, import_js_sdk_common20.TypeValidators.Number),
+      before: makeOperator((a, b) => a < b, import_js_sdk_common20.TypeValidators.Date, parseDate),
+      after: makeOperator((a, b) => a > b, import_js_sdk_common20.TypeValidators.Date, parseDate),
       semVerEqual: semVerOperator((a, b) => a.compare(b) === 0),
       semVerLessThan: semVerOperator((a, b) => a.compare(b) < 0),
       semVerGreaterThan: semVerOperator((a, b) => a.compare(b) > 0)
@@ -26646,7 +27576,7 @@ var require_dist = __commonJS({
       }
       return void 0;
     }
-    var { ErrorKinds: ErrorKinds2 } = import_js_sdk_common17.internal;
+    var { ErrorKinds: ErrorKinds2 } = import_js_sdk_common21.internal;
     var bigSegmentsStatusPriority = {
       HEALTHY: 1,
       STALE: 2,
@@ -26671,6 +27601,30 @@ var require_dist = __commonJS({
     function makeError(result) {
       return { error: true, isMatch: false, result };
     }
+    function pathIncludes(path, key) {
+      var _a;
+      return (_a = path == null ? void 0 : path.has(key)) != null ? _a : false;
+    }
+    function deliverResult(state, res, cb) {
+      if (state.delivered) {
+        return;
+      }
+      state.delivered = true;
+      if (state.bigSegmentsStatus) {
+        res.detail.reason = __spreadProps(__spreadValues({}, res.detail.reason), {
+          bigSegmentsStatus: state.bigSegmentsStatus
+        });
+      }
+      if (state.overrideAffected) {
+        res.detail.reason = markOverrideAffected(res.detail.reason);
+        res.overrideAffected = true;
+      }
+      if (state.prerequisites) {
+        res.prerequisites = state.prerequisites;
+      }
+      res.events = state.events;
+      cb(res);
+    }
     var Evaluator = class {
       constructor(platform22, queries) {
         this._queries = queries;
@@ -26682,27 +27636,42 @@ var require_dist = __commonJS({
         });
       }
       evaluateCb(flag, context, cb, eventFactory) {
-        const state = {};
-        this._evaluateInternal(
-          flag,
-          context,
-          state,
-          [],
-          (res) => {
-            if (state.bigSegmentsStatus) {
-              res.detail.reason = __spreadProps(__spreadValues({}, res.detail.reason), {
-                bigSegmentsStatus: state.bigSegmentsStatus
-              });
+        const state = {
+          overrideAffected: isOverrideEntry(flag),
+          delivered: false,
+          onError: (err) => {
+            if (state.delivered) {
+              throw err;
             }
-            if (state.prerequisites) {
-              res.prerequisites = state.prerequisites;
+            if (state.overrideRead) {
+              state.overrideAffected = true;
             }
-            res.events = state.events;
-            cb(res);
-          },
-          true,
-          eventFactory
-        );
+            deliverResult(
+              state,
+              EvalResult.forError(
+                ErrorKinds2.MalformedFlag,
+                `Flag "${flag.key}" has a malformed definition, or references a malformed prerequisite or segment: ${(0, import_js_sdk_common21.errorMessage)(err)}`
+              ),
+              cb
+            );
+          }
+        };
+        if (state.overrideAffected) {
+          state.overrideRead = true;
+        }
+        try {
+          this._evaluateInternal(
+            flag,
+            context,
+            state,
+            void 0,
+            (res) => deliverResult(state, res, cb),
+            true,
+            eventFactory
+          );
+        } catch (err) {
+          state.onError(err);
+        }
       }
       /**
        * Evaluate the given flag against the given context. This internal method is entered
@@ -26712,9 +27681,9 @@ var require_dist = __commonJS({
        * @param context The context to evaluate the flag against.
        * @param state The current evaluation state.
        * @param visitedFlags The flags that have been visited during this evaluation.
-       * This is not part of the state, because it needs to be forked during prerequisite evaluations.
+       * This is not part of the state, because each descent adds and removes its own key in the shared set.
        * @param topLevel True when this function is being called in the direct evaluation of a flag,
-       * versus the evaluataion of a prerequisite.
+       * versus the evaluation of a prerequisite.
        */
       _evaluateInternal(flag, context, state, visitedFlags, cb, topLevel, eventFactory) {
         if (!flag.on) {
@@ -26758,7 +27727,7 @@ var require_dist = __commonJS({
        * an {@link EvalResult} containing an error result or `undefined` if the prerequisites
        * are met.
        * @param topLevel True when this function is being called in the direct evaluation of a flag,
-       * versus the evaluataion of a prerequisite.
+       * versus the evaluation of a prerequisite.
        */
       _checkPrerequisites(flag, context, state, visitedFlags, cb, topLevel, eventFactory) {
         let prereqResult;
@@ -26769,7 +27738,8 @@ var require_dist = __commonJS({
         allSeriesAsync(
           flag.prerequisites,
           (prereq, _index, iterCb) => {
-            if (visitedFlags.indexOf(prereq.key) !== -1) {
+            const prereqKey = prereq.key;
+            if (pathIncludes(visitedFlags, prereqKey)) {
               prereqResult = EvalResult.forError(
                 ErrorKinds2.MalformedFlag,
                 `Prerequisite of ${flag.key} causing a circular reference. This is probably a temporary condition due to an incomplete update.`
@@ -26777,49 +27747,76 @@ var require_dist = __commonJS({
               iterCb(true);
               return;
             }
-            const updatedVisitedFlags = [...visitedFlags, prereq.key];
-            this._queries.getFlag(prereq.key, (prereqFlag) => {
-              if (!prereqFlag) {
-                prereqResult = getOffVariation(flag, Reasons.prerequisiteFailed(prereq.key));
-                iterCb(false);
-                return;
+            const updatedVisitedFlags = visitedFlags != null ? visitedFlags : /* @__PURE__ */ new Set();
+            updatedVisitedFlags.add(prereqKey);
+            this._queries.getFlag(prereqKey, (prereqFlag) => {
+              const parentOverrideAffected = state.overrideAffected;
+              try {
+                if (!prereqFlag) {
+                  updatedVisitedFlags.delete(prereqKey);
+                  prereqResult = getOffVariation(flag, Reasons.prerequisiteFailed(prereqKey));
+                  iterCb(false);
+                  return;
+                }
+                state.overrideAffected = isOverrideEntry(prereqFlag);
+                if (state.overrideAffected) {
+                  state.overrideRead = true;
+                }
+                this._evaluateInternal(
+                  prereqFlag,
+                  context,
+                  state,
+                  updatedVisitedFlags,
+                  (res) => {
+                    var _a, _b;
+                    updatedVisitedFlags.delete(prereqKey);
+                    const prereqOverrideAffected = state.overrideAffected;
+                    state.overrideAffected = parentOverrideAffected || prereqOverrideAffected;
+                    if (prereqOverrideAffected) {
+                      res.detail.reason = markOverrideAffected(res.detail.reason);
+                      res.overrideAffected = true;
+                    }
+                    (_a = state.events) != null ? _a : state.events = [];
+                    if (topLevel) {
+                      (_b = state.prerequisites) != null ? _b : state.prerequisites = [];
+                      state.prerequisites.push(prereqFlag.key);
+                    }
+                    if (eventFactory) {
+                      state.events.push(
+                        eventFactory.evalEventServer(
+                          prereqFlag,
+                          context,
+                          res.detail,
+                          null,
+                          flag,
+                          res.overrideAffected
+                        )
+                      );
+                    }
+                    if (res.isError) {
+                      prereqResult = res;
+                      return iterCb(false);
+                    }
+                    if (res.isOff || res.detail.variationIndex !== prereq.variation) {
+                      prereqResult = getOffVariation(flag, Reasons.prerequisiteFailed(prereqKey));
+                      return iterCb(false);
+                    }
+                    return iterCb(true);
+                  },
+                  false,
+                  // topLevel false evaluating the prerequisite.
+                  eventFactory
+                );
+              } catch (err) {
+                state.overrideAffected = parentOverrideAffected || state.overrideAffected;
+                state.onError(err);
               }
-              this._evaluateInternal(
-                prereqFlag,
-                context,
-                state,
-                updatedVisitedFlags,
-                (res) => {
-                  var _a, _b;
-                  (_a = state.events) != null ? _a : state.events = [];
-                  if (topLevel) {
-                    (_b = state.prerequisites) != null ? _b : state.prerequisites = [];
-                    state.prerequisites.push(prereqFlag.key);
-                  }
-                  if (eventFactory) {
-                    state.events.push(
-                      eventFactory.evalEventServer(prereqFlag, context, res.detail, null, flag)
-                    );
-                  }
-                  if (res.isError) {
-                    prereqResult = res;
-                    return iterCb(false);
-                  }
-                  if (res.isOff || res.detail.variationIndex !== prereq.variation) {
-                    prereqResult = getOffVariation(flag, Reasons.prerequisiteFailed(prereq.key));
-                    return iterCb(false);
-                  }
-                  return iterCb(true);
-                },
-                false,
-                // topLevel false evaluating the prerequisite.
-                eventFactory
-              );
             });
           },
           () => {
             cb(prereqResult);
-          }
+          },
+          state.onError
         );
       }
       /**
@@ -26836,12 +27833,13 @@ var require_dist = __commonJS({
         firstSeriesAsync(
           flag.rules,
           (rule, ruleIndex, iterCb) => {
-            this._ruleMatchContext(flag, rule, ruleIndex, context, state, [], (res) => {
+            this._ruleMatchContext(flag, rule, ruleIndex, context, state, void 0, (res) => {
               ruleResult = res;
               iterCb(!!res);
             });
           },
-          () => cb(ruleResult)
+          () => cb(ruleResult),
+          state.onError
         );
       }
       _clauseMatchContext(clause, context, segmentsVisited, state, cb) {
@@ -26851,24 +27849,35 @@ var require_dist = __commonJS({
             clause.values,
             (value, _index, iterCb) => {
               this._queries.getSegment(value, (segment) => {
-                if (segment) {
-                  if (segmentsVisited.includes(segment.key)) {
-                    errorResult = EvalResult.forError(
-                      ErrorKinds2.MalformedFlag,
-                      `Segment rule referencing segment ${segment.key} caused a circular reference. This is probably a temporary condition due to an incomplete update`
-                    );
-                    iterCb(true);
-                    return;
-                  }
-                  const newVisited = [...segmentsVisited, segment == null ? void 0 : segment.key];
-                  this.segmentMatchContext(segment, context, state, newVisited, (res) => {
-                    if (res.error) {
-                      errorResult = res.result;
+                try {
+                  if (segment) {
+                    const segmentKey = segment.key;
+                    if (isOverrideEntry(segment)) {
+                      state.overrideAffected = true;
+                      state.overrideRead = true;
                     }
-                    iterCb(res.error || res.isMatch);
-                  });
-                } else {
-                  iterCb(false);
+                    if (pathIncludes(segmentsVisited, segmentKey)) {
+                      errorResult = EvalResult.forError(
+                        ErrorKinds2.MalformedFlag,
+                        `Segment rule referencing segment ${segmentKey} caused a circular reference. This is probably a temporary condition due to an incomplete update`
+                      );
+                      iterCb(true);
+                      return;
+                    }
+                    const newVisited = segmentsVisited != null ? segmentsVisited : /* @__PURE__ */ new Set();
+                    newVisited.add(segmentKey);
+                    this.segmentMatchContext(segment, context, state, newVisited, (res) => {
+                      newVisited.delete(segmentKey);
+                      if (res.error) {
+                        errorResult = res.result;
+                      }
+                      iterCb(res.error || res.isMatch);
+                    });
+                  } else {
+                    iterCb(false);
+                  }
+                } catch (err) {
+                  state.onError(err);
                 }
               });
             },
@@ -26877,7 +27886,8 @@ var require_dist = __commonJS({
                 return cb(makeError(errorResult));
               }
               return cb(makeMatch(maybeNegate(clause, match)));
-            }
+            },
+            state.onError
           );
           return;
         }
@@ -26924,7 +27934,8 @@ var require_dist = __commonJS({
               );
             }
             return cb(void 0);
-          }
+          },
+          state.onError
         );
       }
       _variationForContext(varOrRollout, context, flag, reason) {
@@ -27017,7 +28028,8 @@ var require_dist = __commonJS({
               return cb(makeMatch(bucket < rule.weight / 1e5));
             }
             return cb(makeMatch(false));
-          }
+          },
+          state.onError
         );
       }
       simpleSegmentMatchContext(segment, context, state, segmentsVisited, cb) {
@@ -27042,7 +28054,8 @@ var require_dist = __commonJS({
               return cb(makeError(evalResult));
             }
             return cb(makeMatch(matched));
-          }
+          },
+          state.onError
         );
       }
       segmentMatchContext(segment, context, state, segmentsVisited, cb) {
@@ -27069,8 +28082,9 @@ var require_dist = __commonJS({
             state.bigSegmentsMembership[keyForBigSegment],
             segment,
             context,
-            state
-          ).then(cb);
+            state,
+            segmentsVisited
+          ).then(cb).catch(state.onError);
           return;
         }
         this._queries.getBigSegmentsMembership(keyForBigSegment).then((result) => {
@@ -27088,15 +28102,16 @@ var require_dist = __commonJS({
               "NOT_CONFIGURED"
             );
           }
-          this.bigSegmentMatchContext(
+          return this.bigSegmentMatchContext(
             state.bigSegmentsMembership[keyForBigSegment],
             segment,
             context,
-            state
-          ).then(cb);
-        });
+            state,
+            segmentsVisited
+          );
+        }).then(cb).catch(state.onError);
       }
-      bigSegmentMatchContext(membership, segment, context, state) {
+      bigSegmentMatchContext(membership, segment, context, state, segmentsVisited) {
         const segmentRef = makeBigSegmentRef(segment);
         const included = membership == null ? void 0 : membership[segmentRef];
         return new Promise((resolve) => {
@@ -27104,7 +28119,7 @@ var require_dist = __commonJS({
             resolve(makeMatch(included));
             return;
           }
-          this.simpleSegmentMatchContext(segment, context, state, [], resolve);
+          this.simpleSegmentMatchContext(segment, context, state, segmentsVisited, resolve);
         });
       }
     };
@@ -27123,7 +28138,7 @@ var require_dist = __commonJS({
         this._contextKeysCache.clear();
       }
     };
-    var import_js_sdk_common18 = require_cjs();
+    var import_js_sdk_common22 = require_cjs();
     function isExperiment(flag, reason) {
       if (reason) {
         if (reason.inExperiment) {
@@ -27145,8 +28160,8 @@ var require_dist = __commonJS({
       }
       return false;
     }
-    var EventFactory = class extends import_js_sdk_common18.internal.EventFactoryBase {
-      evalEventServer(flag, context, detail, defaultVal, prereqOfFlag) {
+    var EventFactory = class extends import_js_sdk_common22.internal.EventFactoryBase {
+      evalEventServer(flag, context, detail, defaultVal, prereqOfFlag, overrideAffected) {
         var _a;
         const addExperimentData = isExperiment(flag, detail.reason);
         return super.evalEvent({
@@ -27156,6 +28171,7 @@ var require_dist = __commonJS({
           defaultVal,
           excludeFromSummaries: flag.excludeFromSummaries,
           flagKey: flag.key,
+          overrideAffected,
           prereqOfFlagKey: prereqOfFlag == null ? void 0 : prereqOfFlag.key,
           reason: detail.reason,
           samplingRatio: flag.samplingRatio,
@@ -27166,6 +28182,14 @@ var require_dist = __commonJS({
         });
       }
     };
+    function setOwnProperty(target, key, value) {
+      Object.defineProperty(target, key, {
+        value,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
+    }
     var FlagsStateBuilder = class {
       constructor(_valid, _withReasons) {
         this._valid = _valid;
@@ -27173,13 +28197,13 @@ var require_dist = __commonJS({
         this._flagValues = {};
         this._flagMetadata = {};
       }
-      addFlag(flag, value, variation, reason, trackEvents, trackReason, detailsOnlyIfTracked, prerequisites) {
-        this._flagValues[flag.key] = value;
+      addFlag(flag, value, variation, reason, trackEvents, trackReason, debugEventsUntilDate, detailsOnlyIfTracked, prerequisites) {
+        setOwnProperty(this._flagValues, flag.key, value);
         const meta = {};
         if (variation !== void 0) {
           meta.variation = variation;
         }
-        const omitDetails = detailsOnlyIfTracked && !trackEvents && !trackReason && flag.debugEventsUntilDate === void 0;
+        const omitDetails = detailsOnlyIfTracked && !trackEvents && !trackReason && debugEventsUntilDate === void 0;
         if (!omitDetails) {
           meta.version = flag.version;
         }
@@ -27192,27 +28216,32 @@ var require_dist = __commonJS({
         if (trackReason) {
           meta.trackReason = true;
         }
-        if (flag.debugEventsUntilDate !== void 0) {
-          meta.debugEventsUntilDate = flag.debugEventsUntilDate;
+        if (debugEventsUntilDate !== void 0) {
+          meta.debugEventsUntilDate = debugEventsUntilDate;
         }
         if (prerequisites && prerequisites.length) {
           meta.prerequisites = prerequisites;
         }
-        this._flagMetadata[flag.key] = meta;
+        setOwnProperty(this._flagMetadata, flag.key, meta);
       }
       build() {
         return {
           valid: this._valid,
           allValues: () => this._flagValues,
-          getFlagValue: (key) => this._flagValues[key],
+          getFlagValue: (key) => Object.prototype.hasOwnProperty.call(this._flagValues, key) ? this._flagValues[key] : void 0,
           getFlagReason: (key) => {
-            var _a;
-            return (_a = this._flagMetadata[key] ? this._flagMetadata[key].reason : null) != null ? _a : null;
+            var _a, _b;
+            return (_b = (_a = this._flagMetadata[key]) == null ? void 0 : _a.reason) != null ? _b : null;
           },
-          toJSON: () => __spreadProps(__spreadValues({}, this._flagValues), {
-            $flagsState: this._flagMetadata,
-            $valid: this._valid
-          })
+          toJSON: () => {
+            const json = {};
+            Object.keys(this._flagValues).forEach(
+              (key) => setOwnProperty(json, key, this._flagValues[key])
+            );
+            json.$flagsState = this._flagMetadata;
+            json.$valid = this._valid;
+            return json;
+          }
         };
       }
     };
@@ -27317,9 +28346,9 @@ var require_dist = __commonJS({
         this._hooks.push(hook);
       }
     };
-    var import_js_sdk_common19 = require_cjs();
+    var import_js_sdk_common23 = require_cjs();
     function isOperation(value) {
-      if (!import_js_sdk_common19.TypeValidators.String.is(value)) {
+      if (!import_js_sdk_common23.TypeValidators.String.is(value)) {
         return false;
       }
       return value === "read" || value === "write";
@@ -27339,10 +28368,10 @@ var require_dist = __commonJS({
     function areValidNumbers(values) {
       const oldValue = values.old;
       const newValue = values.new;
-      if (oldValue !== void 0 && !import_js_sdk_common19.TypeValidators.Number.is(oldValue)) {
+      if (oldValue !== void 0 && !import_js_sdk_common23.TypeValidators.Number.is(oldValue)) {
         return false;
       }
-      if (newValue !== void 0 && !import_js_sdk_common19.TypeValidators.Number.is(newValue)) {
+      if (newValue !== void 0 && !import_js_sdk_common23.TypeValidators.Number.is(newValue)) {
         return false;
       }
       return true;
@@ -27350,20 +28379,20 @@ var require_dist = __commonJS({
     function areValidBooleans(values) {
       const oldValue = values.old;
       const newValue = values.new;
-      if (oldValue !== void 0 && !import_js_sdk_common19.TypeValidators.Boolean.is(oldValue)) {
+      if (oldValue !== void 0 && !import_js_sdk_common23.TypeValidators.Boolean.is(oldValue)) {
         return false;
       }
-      if (newValue !== void 0 && !import_js_sdk_common19.TypeValidators.Boolean.is(newValue)) {
+      if (newValue !== void 0 && !import_js_sdk_common23.TypeValidators.Boolean.is(newValue)) {
         return false;
       }
       return true;
     }
     function validateMeasurement(measurement) {
-      if (!import_js_sdk_common19.TypeValidators.String.is(measurement.key) || measurement.key === "") {
+      if (!import_js_sdk_common23.TypeValidators.String.is(measurement.key) || measurement.key === "") {
         return void 0;
       }
       if (isLatencyMeasurement(measurement)) {
-        if (!import_js_sdk_common19.TypeValidators.Object.is(measurement.values)) {
+        if (!import_js_sdk_common23.TypeValidators.Object.is(measurement.values)) {
           return void 0;
         }
         if (!areValidNumbers(measurement.values)) {
@@ -27378,7 +28407,7 @@ var require_dist = __commonJS({
         };
       }
       if (isErrorMeasurement(measurement)) {
-        if (!import_js_sdk_common19.TypeValidators.Object.is(measurement.values)) {
+        if (!import_js_sdk_common23.TypeValidators.Object.is(measurement.values)) {
           return void 0;
         }
         if (!areValidBooleans(measurement.values)) {
@@ -27393,7 +28422,7 @@ var require_dist = __commonJS({
         };
       }
       if (isConsistencyMeasurement(measurement)) {
-        if (!import_js_sdk_common19.TypeValidators.Boolean.is(measurement.value) || !import_js_sdk_common19.TypeValidators.Number.is(measurement.samplingRatio)) {
+        if (!import_js_sdk_common23.TypeValidators.Boolean.is(measurement.value) || !import_js_sdk_common23.TypeValidators.Number.is(measurement.samplingRatio)) {
           return void 0;
         }
         return {
@@ -27403,7 +28432,7 @@ var require_dist = __commonJS({
         };
       }
       if (isInvokedMeasurement(measurement)) {
-        if (!import_js_sdk_common19.TypeValidators.Object.is(measurement.values)) {
+        if (!import_js_sdk_common23.TypeValidators.Object.is(measurement.values)) {
           return void 0;
         }
         if (!areValidBooleans(measurement.values)) {
@@ -27423,13 +28452,13 @@ var require_dist = __commonJS({
       return measurements.map(validateMeasurement).filter((value) => value !== void 0);
     }
     function validateEvaluation(evaluation) {
-      if (!import_js_sdk_common19.TypeValidators.String.is(evaluation.key) || evaluation.key === "") {
+      if (!import_js_sdk_common23.TypeValidators.String.is(evaluation.key) || evaluation.key === "") {
         return void 0;
       }
-      if (!import_js_sdk_common19.TypeValidators.Object.is(evaluation.reason)) {
+      if (!import_js_sdk_common23.TypeValidators.Object.is(evaluation.reason)) {
         return void 0;
       }
-      if (!import_js_sdk_common19.TypeValidators.String.is(evaluation.reason.kind) || evaluation.reason.kind === "") {
+      if (!import_js_sdk_common23.TypeValidators.String.is(evaluation.reason.kind) || evaluation.reason.kind === "") {
         return void 0;
       }
       const validated = {
@@ -27442,28 +28471,31 @@ var require_dist = __commonJS({
       };
       const inReason = evaluation.reason;
       const outReason = validated.reason;
-      if (import_js_sdk_common19.TypeValidators.String.is(inReason.errorKind)) {
+      if (import_js_sdk_common23.TypeValidators.String.is(inReason.errorKind)) {
         outReason.errorKind = inReason.errorKind;
       }
-      if (import_js_sdk_common19.TypeValidators.String.is(inReason.ruleId)) {
+      if (import_js_sdk_common23.TypeValidators.String.is(inReason.ruleId)) {
         outReason.ruleId = inReason.ruleId;
       }
-      if (import_js_sdk_common19.TypeValidators.String.is(inReason.prerequisiteKey)) {
+      if (import_js_sdk_common23.TypeValidators.String.is(inReason.prerequisiteKey)) {
         outReason.prerequisiteKey = inReason.prerequisiteKey;
       }
-      if (import_js_sdk_common19.TypeValidators.Boolean.is(inReason.inExperiment)) {
+      if (import_js_sdk_common23.TypeValidators.Boolean.is(inReason.inExperiment)) {
         outReason.inExperiment = inReason.inExperiment;
       }
-      if (import_js_sdk_common19.TypeValidators.Number.is(inReason.ruleIndex)) {
+      if (import_js_sdk_common23.TypeValidators.Number.is(inReason.ruleIndex)) {
         outReason.ruleIndex = inReason.ruleIndex;
       }
-      if (import_js_sdk_common19.TypeValidators.String.is(inReason.bigSegmentsStatus)) {
+      if (import_js_sdk_common23.TypeValidators.String.is(inReason.bigSegmentsStatus)) {
         outReason.bigSegmentsStatus = inReason.bigSegmentsStatus;
       }
-      if (evaluation.variation !== void 0 && import_js_sdk_common19.TypeValidators.Number.is(evaluation.variation)) {
+      if (import_js_sdk_common23.TypeValidators.Boolean.is(inReason.overrideAffected) && inReason.overrideAffected) {
+        outReason.overrideAffected = true;
+      }
+      if (evaluation.variation !== void 0 && import_js_sdk_common23.TypeValidators.Number.is(evaluation.variation)) {
         validated.variation = evaluation.variation;
       }
-      if (evaluation.version !== void 0 && import_js_sdk_common19.TypeValidators.Number.is(evaluation.version)) {
+      if (evaluation.version !== void 0 && import_js_sdk_common23.TypeValidators.Number.is(evaluation.version)) {
         validated.version = evaluation.version;
       }
       return validated;
@@ -27476,18 +28508,18 @@ var require_dist = __commonJS({
       if (!isOperation(inEvent.operation)) {
         return void 0;
       }
-      if (!import_js_sdk_common19.TypeValidators.Number.is(inEvent.creationDate)) {
+      if (!import_js_sdk_common23.TypeValidators.Number.is(inEvent.creationDate)) {
         return void 0;
       }
       const contextKeysOrContext = {};
-      if (import_js_sdk_common19.TypeValidators.Object.is(inEvent.context)) {
-        const context = import_js_sdk_common19.Context.fromLDContext(inEvent.context);
+      if (import_js_sdk_common23.TypeValidators.Object.is(inEvent.context)) {
+        const context = import_js_sdk_common23.Context.fromLDContext(inEvent.context);
         if (context.valid) {
           contextKeysOrContext.context = context;
         }
-      } else if (import_js_sdk_common19.TypeValidators.Object.is(inEvent.contextKeys)) {
-        if (Object.keys(inEvent.contextKeys).every((key) => import_js_sdk_common19.TypeValidators.Kind.is(key)) && Object.values(inEvent.contextKeys).every(
-          (value) => import_js_sdk_common19.TypeValidators.String.is(value) && value !== ""
+      } else if (import_js_sdk_common23.TypeValidators.Object.is(inEvent.contextKeys)) {
+        if (Object.keys(inEvent.contextKeys).every((key) => import_js_sdk_common23.TypeValidators.Kind.is(key)) && Object.values(inEvent.contextKeys).every(
+          (value) => import_js_sdk_common23.TypeValidators.String.is(value) && value !== ""
         )) {
           contextKeysOrContext.contextKeys = __spreadValues({}, inEvent.contextKeys);
         }
@@ -27496,7 +28528,7 @@ var require_dist = __commonJS({
         return void 0;
       }
       const samplingRatio = (_a = inEvent.samplingRatio) != null ? _a : 1;
-      if (!import_js_sdk_common19.TypeValidators.Number.is(samplingRatio)) {
+      if (!import_js_sdk_common23.TypeValidators.Number.is(samplingRatio)) {
         return void 0;
       }
       const evaluation = validateEvaluation(inEvent.evaluation);
@@ -27513,7 +28545,7 @@ var require_dist = __commonJS({
         samplingRatio
       });
     }
-    var import_js_sdk_common20 = require_cjs();
+    var import_js_sdk_common24 = require_cjs();
     function isPopulated(data) {
       return !Number.isNaN(data);
     }
@@ -27551,7 +28583,7 @@ var require_dist = __commonJS({
       }
       consistency(check) {
         var _a, _b;
-        if (import_js_sdk_common20.internal.shouldSample((_a = this._checkRatio) != null ? _a : 1)) {
+        if (import_js_sdk_common24.internal.shouldSample((_a = this._checkRatio) != null ? _a : 1)) {
           try {
             const res = check();
             this._consistencyCheck = res ? 1 : 0;
@@ -27570,7 +28602,7 @@ var require_dist = __commonJS({
       }
       createEvent() {
         var _a, _b, _c, _d, _e;
-        if (!import_js_sdk_common20.TypeValidators.String.is(this._flagKey) || this._flagKey === "") {
+        if (!import_js_sdk_common24.TypeValidators.String.is(this._flagKey) || this._flagKey === "") {
           (_a = this._logger) == null ? void 0 : _a.error("The flag key for a migration operation must be a non-empty string.");
           return void 0;
         }
@@ -27578,7 +28610,7 @@ var require_dist = __commonJS({
           (_b = this._logger) == null ? void 0 : _b.error('The operation must be set using "op" before an event can be created.');
           return void 0;
         }
-        if (!import_js_sdk_common20.Context.fromLDContext(this._context).valid) {
+        if (!import_js_sdk_common24.Context.fromLDContext(this._context).valid) {
           (_c = this._logger) == null ? void 0 : _c.error(
             "The migration was not done against a valid context and cannot generate an event."
           );
@@ -27712,7 +28744,787 @@ var require_dist = __commonJS({
         }
       }
     };
-    var { ClientMessages, ErrorKinds: ErrorKinds3, NullEventProcessor } = import_js_sdk_common21.internal;
+    var import_js_sdk_common27 = require_cjs();
+    var import_js_sdk_common26 = require_cjs();
+    var import_js_sdk_common25 = require_cjs();
+    function isPlainObject2(value) {
+      return !(0, import_js_sdk_common25.isNullish)(value) && import_js_sdk_common25.TypeValidators.Object.is(value);
+    }
+    var DeletedDefinitionError = class extends Error {
+      constructor(kind, key) {
+        super(
+          `${kind} "${key}" is marked as deleted; to remove its override, leave it out of the snapshot`
+        );
+        this.name = "DeletedDefinitionError";
+      }
+    };
+    function checkNotDeleted(kind, definition) {
+      if (isPlainObject2(definition) && definition.deleted === true) {
+        throw new DeletedDefinitionError(kind, `${definition.key}`);
+      }
+    }
+    var Location = class _Location {
+      constructor(_kind, _key, _steps = []) {
+        this._kind = _kind;
+        this._key = _key;
+        this._steps = _steps;
+      }
+      at(step) {
+        return new _Location(this._kind, this._key, [...this._steps, step]);
+      }
+      fail(message) {
+        const where = this._steps.length > 0 ? `${this._steps.join(", ")}: ` : "";
+        throw new Error(`${this._kind} "${this._key}": ${where}${message}`);
+      }
+      /**
+       * Checks that a field is an array. An optional field may be absent.
+       *
+       * @returns The array, or undefined when an optional field is absent.
+       */
+      array(parent, field, required = false) {
+        const value = parent[field];
+        if ((0, import_js_sdk_common25.isNullish)(value)) {
+          if (required) {
+            this.fail(`"${field}" must be an array`);
+          }
+          return void 0;
+        }
+        if (!Array.isArray(value)) {
+          this.fail(`"${field}" must be an array`);
+        }
+        return value;
+      }
+      /**
+       * Checks that an optional field is an object when it is present.
+       *
+       * @returns The object, or undefined when the field is absent.
+       */
+      object(parent, field) {
+        const value = parent[field];
+        if ((0, import_js_sdk_common25.isNullish)(value)) {
+          return void 0;
+        }
+        if (!isPlainObject2(value)) {
+          this.fail(`"${field}" must be an object`);
+        }
+        return value;
+      }
+      /**
+       * Checks that a field is a string. An optional field may be absent.
+       */
+      string(parent, field, required = false) {
+        const value = parent[field];
+        if ((0, import_js_sdk_common25.isNullish)(value)) {
+          if (required) {
+            this.fail(`"${field}" must be a string`);
+          }
+          return;
+        }
+        if (typeof value !== "string") {
+          this.fail(`"${field}" must be a string`);
+        }
+      }
+      /**
+       * Checks that an optional field is a boolean when it is present.
+       */
+      boolean(parent, field) {
+        const value = parent[field];
+        if (!(0, import_js_sdk_common25.isNullish)(value) && typeof value !== "boolean") {
+          this.fail(`"${field}" must be a boolean`);
+        }
+      }
+      /**
+       * Rejects fields that the SDK itself sets when it prepares a definition for evaluation: the
+       * sets it generates for large target lists and the attribute references it compiles. A
+       * supplied value for one of them is not what evaluation expects, and the preparation does not
+       * always replace it, so a definition that carries one is rejected.
+       */
+      noInternalFields(parent, ...names) {
+        Object.keys(parent).forEach((field) => {
+          if (field.startsWith("generated_") || names.includes(field)) {
+            this.fail(`"${field}" is set by the SDK and cannot be supplied`);
+          }
+        });
+      }
+      /**
+       * Checks that an optional field is an array of objects when it is present, and runs a check on
+       * each entry at the entry's location. The label names an entry in a message, for example
+       * "rule" for the entries of "rules".
+       */
+      entries(parent, field, label, check = () => {
+      }) {
+        var _a;
+        (_a = this.array(parent, field)) == null ? void 0 : _a.forEach((entry, index) => {
+          if (!isPlainObject2(entry)) {
+            this.fail(`${label} ${index} must be an object`);
+          }
+          check(entry, this.at(`${label} ${index}`));
+        });
+      }
+    };
+    function checkTargets(parent, at, field, label) {
+      at.entries(parent, field, label, (target, targetAt) => {
+        targetAt.noInternalFields(target);
+        targetAt.array(target, "values", true);
+      });
+    }
+    function checkClauses(rule, at) {
+      at.entries(rule, "clauses", "clause", (clause, clauseAt) => {
+        clauseAt.noInternalFields(clause);
+        clauseAt.array(clause, "values", true);
+        clauseAt.string(clause, "attribute");
+      });
+    }
+    function checkRollout(parent, at) {
+      const rollout = at.object(parent, "rollout");
+      if (rollout) {
+        const rolloutAt = at.at("rollout");
+        rolloutAt.noInternalFields(rollout, "bucketByAttributeReference");
+        rolloutAt.string(rollout, "bucketBy");
+        rolloutAt.entries(rollout, "variations", "variation");
+      }
+    }
+    function validateFlag(flag) {
+      const at = new Location("flag", `${flag.key}`);
+      at.string(flag, "key", true);
+      at.noInternalFields(flag);
+      at.boolean(flag, "on");
+      at.boolean(flag, "deleted");
+      at.array(flag, "variations", true);
+      at.entries(flag, "prerequisites", "prerequisite");
+      checkTargets(flag, at, "targets", "target");
+      checkTargets(flag, at, "contextTargets", "context target");
+      const fallthrough = at.object(flag, "fallthrough");
+      if (fallthrough) {
+        checkRollout(fallthrough, at.at("fallthrough"));
+      }
+      at.entries(flag, "rules", "rule", (rule, ruleAt) => {
+        checkClauses(rule, ruleAt);
+        checkRollout(rule, ruleAt);
+      });
+    }
+    function validateSegment(segment) {
+      const at = new Location("segment", `${segment.key}`);
+      at.string(segment, "key", true);
+      at.noInternalFields(segment);
+      at.boolean(segment, "deleted");
+      at.array(segment, "included");
+      at.array(segment, "excluded");
+      checkTargets(segment, at, "includedContexts", "included context");
+      checkTargets(segment, at, "excludedContexts", "excluded context");
+      at.entries(segment, "rules", "rule", (rule, ruleAt) => {
+        ruleAt.noInternalFields(rule, "bucketByAttributeReference");
+        checkClauses(rule, ruleAt);
+        ruleAt.string(rule, "bucketBy");
+      });
+    }
+    function validateItems(document2, member) {
+      const items = document2[member];
+      if ((0, import_js_sdk_common26.isNullish)(items)) {
+        return;
+      }
+      const kind = member.slice(0, -1);
+      if (!isPlainObject2(items)) {
+        throw new Error(`"${member}" must be an object keyed by ${kind} key`);
+      }
+      Object.entries(items).forEach(([key, item]) => {
+        if (!isPlainObject2(item)) {
+          throw new Error(`${kind} "${key}" must be an object`);
+        }
+        if (item.deleted === true) {
+          throw new Error(
+            `${kind} "${key}" is marked as deleted; remove the entry to remove its override`
+          );
+        }
+        item.key = key;
+      });
+    }
+    function validateDocument(parsed) {
+      if ((0, import_js_sdk_common26.isNullish)(parsed)) {
+        return NO_ENTRIES;
+      }
+      if (!isPlainObject2(parsed)) {
+        throw new Error("file data must be an object");
+      }
+      validateItems(parsed, "flags");
+      validateItems(parsed, "segments");
+      const { flagValues } = parsed;
+      if (!(0, import_js_sdk_common26.isNullish)(flagValues) && !isPlainObject2(flagValues)) {
+        throw new Error('"flagValues" must be an object keyed by flag key');
+      }
+      const document2 = {};
+      if (parsed.flags) {
+        document2.flags = parsed.flags;
+      }
+      if (flagValues) {
+        document2.flagValues = flagValues;
+      }
+      if (parsed.segments) {
+        document2.segments = parsed.segments;
+      }
+      return document2;
+    }
+    function parseOverrideDocument(yamlParser) {
+      const parse2 = parseDocumentByExtension(yamlParser);
+      return (path, data) => validateDocument(parse2(path, data));
+    }
+    var DEFAULT_POLL_INTERVAL_SECONDS = 1;
+    var MINIMUM_POLL_INTERVAL_SECONDS = 1;
+    var MAXIMUM_POLL_INTERVAL_SECONDS = 2147483;
+    function fileOverrideSourcePolicy(duplicateKeysHandling, yamlParser) {
+      return {
+        parseDocument: parseOverrideDocument(yamlParser),
+        // An override snapshot has no version history, so every expanded flag is version 1.
+        makeFlagWithValue: (key, value) => makeFlagWithValue(key, value, 1),
+        resolveDuplicateKey: (category, key) => {
+          if (duplicateKeysHandling === "ignore") {
+            return "keepFirst";
+          }
+          throw new Error(`${category} '${key}' is specified by multiple files`);
+        },
+        missingFile: "skip",
+        entryKey: (mapKey) => mapKey
+      };
+    }
+    function pluralize(count, noun) {
+      return count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
+    }
+    function countsText(flags, segments) {
+      const parts = [];
+      if (flags > 0) {
+        parts.push(pluralize(flags, "flag"));
+      }
+      if (segments > 0) {
+        parts.push(pluralize(segments, "segment"));
+      }
+      return parts.join(", ");
+    }
+    var FileOverrideSource = class {
+      constructor(config, _filesystem, _logger) {
+        this.config = config;
+        this._filesystem = _filesystem;
+        this._logger = _logger;
+      }
+      /**
+       * Sets up change detection and performs the initial load. The returned promise settles when
+       * the initial load has completed. A file that does not exist yet contributes no overrides. A
+       * file that cannot be read or parsed is not fatal: the failure is logged, and the retry plus
+       * the change signal recover once the file is readable.
+       */
+      async start(sink) {
+        const { paths, duplicateKeysHandling, changeDetection, pollIntervalMs, yamlParser } = this.config;
+        this._reloader = new FileReloader({
+          paths,
+          policy: fileOverrideSourcePolicy(duplicateKeysHandling, yamlParser),
+          filesystem: this._filesystem,
+          logger: this._logger,
+          apply: (result) => {
+            var _a;
+            sink.setOverrides(
+              result.flags.map((flag) => flag.item),
+              result.segments.map((segment) => segment.item)
+            );
+            this._logOverridesInEffect(result);
+            if (result.files.some((file) => !file.present)) {
+              (_a = this._watcher) == null ? void 0 : _a.verify();
+            }
+          },
+          onFailure: (failure) => this._handleFailure(failure),
+          debounceDelayMs: DEFAULT_DEBOUNCE_DELAY_MS,
+          retryDelayMs: DEFAULT_RETRY_DELAY_MS,
+          skipUnchanged: true
+        });
+        const trigger = () => {
+          var _a;
+          return (_a = this._reloader) == null ? void 0 : _a.trigger();
+        };
+        if (changeDetection === "watching") {
+          this._watcher = new FileDirectoryWatcher(this._filesystem, paths, trigger, this._logger);
+          this._watcher.start();
+        } else {
+          this._poller = new FilePoller(this._filesystem, paths, pollIntervalMs, trigger);
+          await this._poller.start();
+        }
+        await this._reloader.reloadNow();
+      }
+      close() {
+        var _a, _b, _c;
+        (_a = this._watcher) == null ? void 0 : _a.close();
+        (_b = this._poller) == null ? void 0 : _b.close();
+        (_c = this._reloader) == null ? void 0 : _c.close();
+      }
+      /**
+       * Reports a failed load. A persistent failure that automatic retries keep hitting is reported
+       * once at error level and then at debug level.
+       */
+      _handleFailure(failure) {
+        var _a, _b;
+        const where = failure.path ? ` [${failure.path}]` : "";
+        const message = `Unable to load flags: ${failure.error.message}${where}`;
+        if (failure.repeated) {
+          (_a = this._logger) == null ? void 0 : _a.debug(message);
+          return;
+        }
+        (_b = this._logger) == null ? void 0 : _b.error(message);
+      }
+      /**
+       * Reports the overrides now in effect and what each file supplied. The reloader applies a
+       * snapshot only when the content changed, so this logs each change once.
+       */
+      _logOverridesInEffect(result) {
+        var _a, _b;
+        const details = result.files.map((file) => {
+          if (!file.present) {
+            return `${file.path}: absent`;
+          }
+          if (file.flags === 0 && file.segments === 0) {
+            return `${file.path}: no entries`;
+          }
+          return `${file.path}: ${countsText(file.flags, file.segments)}`;
+        });
+        if (result.flags.length === 0 && result.segments.length === 0) {
+          (_a = this._logger) == null ? void 0 : _a.info(`Flag overrides: none in effect (${details.join("; ")})`);
+          return;
+        }
+        (_b = this._logger) == null ? void 0 : _b.info(
+          `Flag overrides in effect: ${countsText(result.flags.length, result.segments.length)} (${details.join("; ")})`
+        );
+      }
+    };
+    function isOverrideSource(u) {
+      const candidate = u;
+      return import_js_sdk_common27.TypeValidators.Function.is(candidate == null ? void 0 : candidate.start) && import_js_sdk_common27.TypeValidators.Function.is(candidate == null ? void 0 : candidate.close);
+    }
+    var duplicateKeysHandlingValues = ["fail", "ignore"];
+    var changeDetectionValues = ["polling", "watching"];
+    function validateFileOverrideSourceOptions(options, clientContext) {
+      var _a;
+      const { logger } = clientContext.basicConfiguration;
+      if (!import_js_sdk_common27.TypeValidators.StringArray.is(options.paths) || options.paths.length === 0 || options.paths.some((path) => path === "")) {
+        throw new Error("The file-based override source requires at least one file path");
+      }
+      const ignoreCase = ((_a = clientContext.platform.info.platformData().os) == null ? void 0 : _a.name) === "Windows";
+      const seen = /* @__PURE__ */ new Set();
+      const paths = options.paths.filter((path) => {
+        const comparable = ignoreCase ? path.toLowerCase() : path;
+        if (seen.has(comparable)) {
+          return false;
+        }
+        seen.add(comparable);
+        return true;
+      });
+      if (paths.length !== options.paths.length) {
+        logger == null ? void 0 : logger.warn(
+          "dataSystem.overrides.paths lists the same file more than once; the repeats are ignored"
+        );
+      }
+      let duplicateKeysHandling = "fail";
+      if (options.duplicateKeysHandling !== void 0) {
+        if (duplicateKeysHandlingValues.includes(options.duplicateKeysHandling)) {
+          duplicateKeysHandling = options.duplicateKeysHandling;
+        } else {
+          logger == null ? void 0 : logger.warn(
+            import_js_sdk_common27.OptionMessages.wrongOptionType(
+              "dataSystem.overrides.duplicateKeysHandling",
+              duplicateKeysHandlingValues.map((value) => `'${value}'`).join(" | "),
+              String(options.duplicateKeysHandling)
+            )
+          );
+        }
+      }
+      let changeDetection = "polling";
+      if (options.changeDetection !== void 0) {
+        if (!changeDetectionValues.includes(options.changeDetection)) {
+          throw new Error(
+            `Unrecognized change detection mode "${options.changeDetection}" for the file-based override source`
+          );
+        }
+        changeDetection = options.changeDetection;
+      }
+      let pollIntervalSeconds = DEFAULT_POLL_INTERVAL_SECONDS;
+      if (options.pollInterval !== void 0) {
+        if (!import_js_sdk_common27.TypeValidators.Number.is(options.pollInterval)) {
+          logger == null ? void 0 : logger.warn(
+            import_js_sdk_common27.OptionMessages.wrongOptionType(
+              "dataSystem.overrides.pollInterval",
+              "number",
+              typeof options.pollInterval
+            )
+          );
+        } else if (!Number.isFinite(options.pollInterval) || options.pollInterval > MAXIMUM_POLL_INTERVAL_SECONDS) {
+          logger == null ? void 0 : logger.warn(
+            import_js_sdk_common27.OptionMessages.wrongOptionType(
+              "dataSystem.overrides.pollInterval",
+              `number of seconds up to ${MAXIMUM_POLL_INTERVAL_SECONDS}`,
+              String(options.pollInterval)
+            )
+          );
+        } else if (options.pollInterval < MINIMUM_POLL_INTERVAL_SECONDS) {
+          logger == null ? void 0 : logger.warn(
+            import_js_sdk_common27.OptionMessages.optionBelowMinimum(
+              "dataSystem.overrides.pollInterval",
+              options.pollInterval,
+              MINIMUM_POLL_INTERVAL_SECONDS
+            )
+          );
+          pollIntervalSeconds = MINIMUM_POLL_INTERVAL_SECONDS;
+        } else {
+          pollIntervalSeconds = options.pollInterval;
+        }
+      }
+      let yamlParser;
+      if (options.yamlParser !== void 0) {
+        if (import_js_sdk_common27.TypeValidators.Function.is(options.yamlParser)) {
+          yamlParser = options.yamlParser;
+        } else {
+          logger == null ? void 0 : logger.warn(
+            import_js_sdk_common27.OptionMessages.wrongOptionType(
+              "dataSystem.overrides.yamlParser",
+              "function",
+              typeof options.yamlParser
+            )
+          );
+        }
+      }
+      const yamlPath = paths.find(isYamlPath);
+      if (yamlPath !== void 0 && !yamlParser) {
+        throw new Error(
+          `The file-based override source was given a YAML file (${yamlPath}) but no yamlParser. The SDK does not include a YAML parser; configure one, for example the parse function of the 'yaml' package.`
+        );
+      }
+      return {
+        paths,
+        duplicateKeysHandling,
+        changeDetection,
+        pollIntervalMs: pollIntervalSeconds * 1e3,
+        yamlParser
+      };
+    }
+    function createOverrideSource(options, clientContext) {
+      if (import_js_sdk_common27.TypeValidators.Function.is(options)) {
+        return options(clientContext);
+      }
+      if (isFileOverrideSourceOptions(options)) {
+        const { fileSystem } = clientContext.platform;
+        if (!fileSystem) {
+          throw new Error("The file-based override source requires a platform with filesystem support");
+        }
+        return new FileOverrideSource(
+          validateFileOverrideSourceOptions(options, clientContext),
+          fileSystem,
+          clientContext.basicConfiguration.logger
+        );
+      }
+      if (isOverrideSource(options)) {
+        return options;
+      }
+      throw new Error("Unsupported override source configuration");
+    }
+    var import_js_sdk_common28 = require_cjs();
+    function copyAll(items) {
+      return items.map((item) => (0, import_js_sdk_common28.clone)(item));
+    }
+    function prepareFlag(copy) {
+      validateFlag(copy);
+      const flag = copy;
+      processFlag(flag);
+      markOverrideEntry(flag);
+      return flag;
+    }
+    function prepareSegment(copy) {
+      validateSegment(copy);
+      const segment = copy;
+      processSegment(segment);
+      markOverrideEntry(segment);
+      return segment;
+    }
+    function emptyKindContents() {
+      return /* @__PURE__ */ Object.create(null);
+    }
+    function emptyContents() {
+      return {
+        [VersionedDataKinds.Features.namespace]: emptyKindContents(),
+        [VersionedDataKinds.Segments.namespace]: emptyKindContents()
+      };
+    }
+    var OverrideLayer = class {
+      constructor() {
+        this._contents = emptyContents();
+        this._dependencies = new DependencyTracker();
+        this._empty = true;
+      }
+      /**
+       * Replaces the entire contents of the layer in one assignment, so the layer holds exactly one
+       * snapshot at any instant. Empty arrays clear the layer.
+       *
+       * Every definition is checked and prepared before the assignment. When one definition does
+       * not have the shape evaluation requires, this method throws an Error that names the kind, the
+       * key, and the field, and the layer keeps its previous contents: no part of the snapshot is
+       * applied. A snapshot that contains a flag or segment marked as deleted is rejected the same
+       * way, with a DeletedDefinitionError that names the kind and the key: the layer never holds a
+       * deleted item. That check comes first, so it reports a deleted item even when the item, or
+       * another definition of the snapshot, also has the wrong shape.
+       *
+       * @returns The previous and the new contents, for change comparison. Neither may be modified.
+       */
+      setAll(flags, segments) {
+        const flagCopies = copyAll(flags);
+        const segmentCopies = copyAll(segments);
+        flagCopies.forEach((flag) => checkNotDeleted("flag", flag));
+        segmentCopies.forEach((segment) => checkNotDeleted("segment", segment));
+        const current = emptyContents();
+        flagCopies.forEach((flag) => {
+          current[VersionedDataKinds.Features.namespace][flag.key] = prepareFlag(flag);
+        });
+        segmentCopies.forEach((segment) => {
+          current[VersionedDataKinds.Segments.namespace][segment.key] = prepareSegment(segment);
+        });
+        const dependencies = new DependencyTracker();
+        Object.entries(current).forEach(([namespace, items]) => {
+          Object.entries(items).forEach(([key, item]) => {
+            dependencies.updateDependenciesFrom(namespace, key, computeDependencies(namespace, item));
+          });
+        });
+        const previous = this._contents;
+        this._contents = current;
+        this._dependencies = dependencies;
+        this._empty = flags.length === 0 && segments.length === 0;
+        return { previous, current };
+      }
+      /**
+       * Adds the given item to the set together with every item whose override entry depends on
+       * it, directly or through other override entries. A LaunchDarkly update uses this so that a
+       * change to a LaunchDarkly segment or prerequisite notifies the overridden flags that reference
+       * it, which the data system's own dependency tracking cannot see.
+       */
+      updateModifiedItems(inDependencySet, namespace, key) {
+        this._dependencies.updateModifiedItems(inDependencySet, namespace, key);
+      }
+      /**
+       * Returns the override entry for a key, if any.
+       */
+      get(kind, key) {
+        var _a;
+        if (this._empty) {
+          return void 0;
+        }
+        return (_a = this._contents[kind.namespace]) == null ? void 0 : _a[key];
+      }
+      /**
+       * Returns the entries of the given kind, keyed by item key.
+       */
+      all(kind) {
+        return Object.assign(/* @__PURE__ */ Object.create(null), this._contents[kind.namespace]);
+      }
+      /**
+       * Reports whether the layer holds no entries. A configured but unpopulated layer costs one
+       * check per read.
+       */
+      isEmpty() {
+        return this._empty;
+      }
+    };
+    var import_js_sdk_common29 = require_cjs();
+    var diffNamespaces = [
+      VersionedDataKinds.Features.namespace,
+      VersionedDataKinds.Segments.namespace
+    ];
+    function sameEntry(a, b) {
+      try {
+        return (0, import_js_sdk_common29.fastDeepEqual)(a, b);
+      } catch (e) {
+        return false;
+      }
+    }
+    function diffContents(previous, current) {
+      const seeds = new NamespacedDataSet();
+      let count = 0;
+      diffNamespaces.forEach((namespace) => {
+        var _a, _b;
+        const oldItems = (_a = previous[namespace]) != null ? _a : {};
+        const newItems = (_b = current[namespace]) != null ? _b : {};
+        Object.entries(oldItems).forEach(([key, oldEntry]) => {
+          const newEntry = newItems[key];
+          if (!newEntry || !sameEntry(oldEntry, newEntry)) {
+            seeds.set(namespace, key, true);
+            count += 1;
+          }
+        });
+        Object.keys(newItems).forEach((key) => {
+          if (!oldItems[key]) {
+            seeds.set(namespace, key, true);
+            count += 1;
+          }
+        });
+      });
+      return { seeds, count };
+    }
+    function mergedView(base, contents) {
+      const view = {};
+      diffNamespaces.forEach((namespace) => {
+        var _a;
+        const items = Object.assign(/* @__PURE__ */ Object.create(null), base[namespace]);
+        Object.entries((_a = contents[namespace]) != null ? _a : {}).forEach(([key, entry]) => {
+          items[key] = entry;
+        });
+        view[namespace] = items;
+      });
+      return view;
+    }
+    function trackerFor(view) {
+      const tracker = new DependencyTracker();
+      Object.entries(view).forEach(([namespace, items]) => {
+        Object.entries(items).forEach(([key, item]) => {
+          tracker.updateDependenciesFrom(namespace, key, computeDependencies(namespace, item));
+        });
+      });
+      return tracker;
+    }
+    var OverrideSink = class {
+      /**
+       * @param _layer The layer to write to.
+       * @param _base The store that holds LaunchDarkly data, without the overlay. The merged views
+       * for change computation are built from it plus the layer.
+       * @param _onChange Receives the key of each flag whose evaluation may have changed.
+       * @param _hasEventListeners Reports whether anything listens for flag changes.
+       * @param _logger
+       */
+      constructor(_layer, _base, _onChange, _hasEventListeners, _logger) {
+        this._layer = _layer;
+        this._base = _base;
+        this._onChange = _onChange;
+        this._hasEventListeners = _hasEventListeners;
+        this._logger = _logger;
+        this._chain = Promise.resolve();
+        this._closed = false;
+      }
+      /**
+       * Replaces the entire override layer in one assignment, then notifies listeners of every flag
+       * whose merged-view evaluation may have changed. The replacement is visible to evaluations
+       * when this method returns. The notifications follow, because they can need asynchronous
+       * reads of the base store. A snapshot with a definition of the wrong shape is rejected by the
+       * layer before any of it is applied, and the error reaches the caller. A snapshot that contains
+       * a flag or segment marked as deleted is rejected the same way, and the rejection is also
+       * logged here at Error level, because a custom source may not report the error. A rejected
+       * snapshot sends no notifications.
+       */
+      setOverrides(flags, segments) {
+        var _a, _b;
+        if (this._closed) {
+          (_a = this._logger) == null ? void 0 : _a.debug(
+            "Ignoring an override snapshot supplied after the override source was closed"
+          );
+          return;
+        }
+        let replaced;
+        try {
+          replaced = this._layer.setAll(flags, segments);
+        } catch (err) {
+          if (err instanceof DeletedDefinitionError) {
+            (_b = this._logger) == null ? void 0 : _b.error(
+              `Rejected an override snapshot: ${err.message}. The overrides in effect are unchanged.`
+            );
+          }
+          throw err;
+        }
+        const { previous, current } = replaced;
+        if (!this._hasEventListeners()) {
+          return;
+        }
+        this._chain = this._chain.then(() => this._notifyAffected(previous, current)).catch((err) => {
+          var _a2;
+          (_a2 = this._logger) == null ? void 0 : _a2.error(`Unable to compute the flags affected by an override change: ${err}`);
+        });
+      }
+      /**
+       * Stops accepting snapshots. The client calls this before it closes the source, so a snapshot
+       * that the source supplies afterward is ignored. The layer keeps its contents.
+       */
+      close() {
+        this._closed = true;
+      }
+      /**
+       * Notifies the flags whose override entries were added, removed, or changed, plus every flag
+       * that depends, directly or transitively, on any added, removed, or changed entry of either
+       * kind. Dependency edges are computed over the new merged view. A flag whose edges differed in
+       * the old view has a different definition in the new view, so it is already one of the changed
+       * entries.
+       */
+      async _notifyAffected(previous, current) {
+        var _a;
+        const { seeds, count } = diffContents(previous, current);
+        if (count === 0) {
+          return;
+        }
+        const base = await this._readBase();
+        const tracker = trackerFor(mergedView(base, current));
+        const affected = new NamespacedDataSet();
+        seeds.enumerate((namespace, key) => {
+          tracker.updateModifiedItems(affected, namespace, key);
+        });
+        const flagKeys = [];
+        affected.enumerate((namespace, key) => {
+          if (namespace === VersionedDataKinds.Features.namespace) {
+            flagKeys.push(key);
+          }
+        });
+        if (flagKeys.length > 0) {
+          (_a = this._logger) == null ? void 0 : _a.debug(`Override update affected ${flagKeys.length} flag(s)`);
+        }
+        flagKeys.forEach((key) => this._onChange(key));
+      }
+      _readBase() {
+        return new Promise((resolve) => {
+          this._base.all(VersionedDataKinds.Features, (flags) => {
+            this._base.all(VersionedDataKinds.Segments, (segments) => {
+              resolve({
+                [VersionedDataKinds.Features.namespace]: flags,
+                [VersionedDataKinds.Segments.namespace]: segments
+              });
+            });
+          });
+        });
+      }
+    };
+    var ReadStoreOverlay = class {
+      constructor(_base, _layer) {
+        this._base = _base;
+        this._layer = _layer;
+      }
+      /**
+       * Returns the override entry for the key when one exists, and otherwise delegates to the base
+       * store. This works when the base store is not initialized, because an uninitialized base
+       * reports not found.
+       */
+      get(kind, key, callback) {
+        const item = this._layer.get(kind, key);
+        if (item) {
+          callback(item);
+          return;
+        }
+        this._base.get(kind, key, callback);
+      }
+      /**
+       * Returns the union of the base store's items and the layer's items. The override entry wins
+       * for any key present in both, including a key the base holds as a deleted item.
+       */
+      all(kind, callback) {
+        if (this._layer.isEmpty()) {
+          this._base.all(kind, callback);
+          return;
+        }
+        this._base.all(kind, (baseItems) => {
+          callback(Object.assign(/* @__PURE__ */ Object.create(null), baseItems, this._layer.all(kind)));
+        });
+      }
+      /**
+       * Delegates to the base store. The override layer never affects initialization status.
+       */
+      initialized(callback) {
+        this._base.initialized(callback);
+      }
+    };
+    var { ClientMessages, ErrorKinds: ErrorKinds3, NullEventProcessor } = import_js_sdk_common30.internal;
     var HIGH_TIMEOUT_THRESHOLD = 60;
     var BOOL_VARIATION_METHOD_NAME = "LDClient.boolVariation";
     var NUMBER_VARIATION_METHOD_NAME = "LDClient.numberVariation";
@@ -27725,6 +29537,9 @@ var require_dist = __commonJS({
     var STRING_VARIATION_DETAIL_METHOD_NAME = "LDClient.stringVariationDetail";
     var JSON_VARIATION_DETAIL_METHOD_NAME = "LDClient.jsonVariationDetail";
     var VARIATION_METHOD_DETAIL_NAME = "LDClient.variationDetail";
+    function emptyInvalidState() {
+      return new FlagsStateBuilder(false, false).build();
+    }
     function constructFDv1(sdkKey, platform22, config, callbacks, initSuccess, dataSourceErrorHandler, hooks, instanceId, userAgentHeaderName, startEventProcessor) {
       var _a, _b, _c, _d, _e;
       const { onUpdate, hasEventListeners } = callbacks;
@@ -27733,7 +29548,7 @@ var require_dist = __commonJS({
         throw new Error("You must configure the client with an SDK key");
       }
       const { logger } = config;
-      const baseHeaders = (0, import_js_sdk_common21.defaultHeaders)(
+      const baseHeaders = (0, import_js_sdk_common30.defaultHeaders)(
         sdkKey,
         platform22.info,
         config.tags,
@@ -27741,12 +29556,12 @@ var require_dist = __commonJS({
         userAgentHeaderName,
         instanceId
       );
-      const clientContext = new import_js_sdk_common21.ClientContext(sdkKey, config, platform22);
+      const clientContext = new import_js_sdk_common30.ClientContext(sdkKey, config, platform22);
       const featureStore = config.featureStoreFactory(clientContext);
       const dataSourceUpdates = new DataSourceUpdates(featureStore, hasEventListeners, onUpdate);
       let diagnosticsManager;
       if (config.sendEvents && !config.offline && !config.diagnosticOptOut) {
-        diagnosticsManager = new import_js_sdk_common21.internal.DiagnosticsManager(
+        diagnosticsManager = new import_js_sdk_common30.internal.DiagnosticsManager(
           sdkKey,
           platform22,
           createDiagnosticsInitConfig_default(config, platform22, featureStore)
@@ -27756,7 +29571,7 @@ var require_dist = __commonJS({
       if (!config.sendEvents || config.offline) {
         eventProcessor = new NullEventProcessor();
       } else {
-        eventProcessor = new import_js_sdk_common21.internal.EventProcessor(
+        eventProcessor = new import_js_sdk_common30.internal.EventProcessor(
           // Server-side SDKs redact anonymous context attributes on all inlined events (feature,
           // custom, migration op), not just feature events.
           __spreadProps(__spreadValues({}, config), { redactAnonymousAllEvents: true }),
@@ -27831,7 +29646,7 @@ var require_dist = __commonJS({
     }
     function scopedServiceEndpoints(base, overrides) {
       var _a, _b;
-      return new import_js_sdk_common21.ServiceEndpoints(
+      return new import_js_sdk_common30.ServiceEndpoints(
         (_a = overrides.streaming) != null ? _a : base.streaming,
         (_b = overrides.polling) != null ? _b : base.polling,
         base.events,
@@ -27840,6 +29655,27 @@ var require_dist = __commonJS({
         base.includeAuthorizationHeader,
         base.payloadFilterKey
       );
+    }
+    var SUPPORTED_INITIALIZER_TYPES = ["file", "polling", "testData"];
+    var SUPPORTED_SYNCHRONIZER_TYPES = ["polling", "streaming", "testData"];
+    function validateCustomDataSourceEntries(entries, role, supportedTypes) {
+      entries.forEach((entry) => {
+        var _a;
+        if (!supportedTypes.includes(entry.type)) {
+          throw new Error(`Unsupported ${role} type`);
+        }
+        if (entry.type === "file" && (!Array.isArray(entry.paths) || entry.paths.length === 0)) {
+          throw new Error("The file initializer requires a paths array with at least one path");
+        }
+        if (entry.type === "testData" && typeof ((_a = entry.testData) == null ? void 0 : _a.createFDv2Source) !== "function") {
+          throw new Error(`The testData ${role} requires a TestData instance`);
+        }
+      });
+    }
+    function validateCustomDataSource(options) {
+      const { initializers = [], synchronizers = [] } = options;
+      validateCustomDataSourceEntries(initializers, "initializer", SUPPORTED_INITIALIZER_TYPES);
+      validateCustomDataSourceEntries(synchronizers, "synchronizer", SUPPORTED_SYNCHRONIZER_TYPES);
     }
     function constructFDv2(sdkKey, platform22, config, callbacks, initSuccess, hooks, instanceId, userAgentHeaderName, startEventProcessor) {
       var _a, _b, _c, _d, _e, _f;
@@ -27854,7 +29690,7 @@ var require_dist = __commonJS({
           "Payload filtering is not supported with the FDv2 data system; the configured payload filter has no effect on FDv2 requests"
         );
       }
-      const baseHeaders = (0, import_js_sdk_common21.defaultHeaders)(
+      const baseHeaders = (0, import_js_sdk_common30.defaultHeaders)(
         sdkKey,
         platform22.info,
         config.tags,
@@ -27862,17 +29698,38 @@ var require_dist = __commonJS({
         userAgentHeaderName,
         instanceId
       );
-      const clientContext = new import_js_sdk_common21.ClientContext(sdkKey, config, platform22);
+      const clientContext = new import_js_sdk_common30.ClientContext(sdkKey, config, platform22);
       const dataSystem = config.dataSystem;
+      if (!(config.offline || dataSystem.useLdd) && isCustomOptions(dataSystem.dataSource)) {
+        validateCustomDataSource(dataSystem.dataSource);
+      }
+      const overrideSource = dataSystem.overrides !== void 0 && !config.offline ? createOverrideSource(dataSystem.overrides, clientContext) : void 0;
+      if (dataSystem.overrides !== void 0 && config.offline) {
+        logger == null ? void 0 : logger.warn(
+          "Offline mode is enabled; the override source is not started and no overrides are served"
+        );
+      }
       const featureStore = dataSystem.featureStoreFactory(clientContext);
+      const overrideLayer = overrideSource ? new OverrideLayer() : void 0;
       const dataSourceUpdates = new TransactionalDataSourceUpdates(
         featureStore,
         hasEventListeners,
-        onUpdate
+        onUpdate,
+        overrideLayer
       );
+      let readStore = featureStore;
+      let overrides;
+      if (overrideSource && overrideLayer) {
+        readStore = new ReadStoreOverlay(featureStore, overrideLayer);
+        overrides = {
+          layer: overrideLayer,
+          sink: new OverrideSink(overrideLayer, featureStore, onUpdate, hasEventListeners, logger),
+          source: overrideSource
+        };
+      }
       let diagnosticsManager;
       if (config.sendEvents && !config.offline && !config.diagnosticOptOut) {
-        diagnosticsManager = new import_js_sdk_common21.internal.DiagnosticsManager(
+        diagnosticsManager = new import_js_sdk_common30.internal.DiagnosticsManager(
           sdkKey,
           platform22,
           createDiagnosticsInitConfig_default(config, platform22, featureStore)
@@ -27882,7 +29739,7 @@ var require_dist = __commonJS({
       if (!config.sendEvents || config.offline) {
         eventProcessor = new NullEventProcessor();
       } else {
-        eventProcessor = new import_js_sdk_common21.internal.EventProcessor(
+        eventProcessor = new import_js_sdk_common30.internal.EventProcessor(
           // Server-side SDKs redact anonymous context attributes on all inlined events (feature,
           // custom, migration op), not just feature events.
           __spreadProps(__spreadValues({}, config), { redactAnonymousAllEvents: true }),
@@ -27901,10 +29758,10 @@ var require_dist = __commonJS({
       );
       const queries = {
         getFlag(key, cb) {
-          featureStore.get(VersionedDataKinds.Features, key, (item) => cb(item));
+          readStore.get(VersionedDataKinds.Features, key, (item) => cb(item));
         },
         getSegment(key, cb) {
-          featureStore.get(VersionedDataKinds.Segments, key, (item) => cb(item));
+          readStore.get(VersionedDataKinds.Segments, key, (item) => cb(item));
         },
         getBigSegmentsMembership(userKey) {
           return bigSegmentsManager.getUserMembership(userKey);
@@ -27944,6 +29801,11 @@ var require_dist = __commonJS({
                     config.logger
                   )
                 );
+                break;
+              }
+              case "testData": {
+                const { testData } = initializerConfig;
+                initializers.push(() => testData.createFDv2Source("initializer"));
                 break;
               }
               default: {
@@ -27990,6 +29852,11 @@ var require_dist = __commonJS({
                     config.logger
                   )
                 );
+                break;
+              }
+              case "testData": {
+                const { testData } = synchronizerConfig;
+                synchronizers.push(() => testData.createFDv2Source("synchronizer"));
                 break;
               }
               default: {
@@ -28053,19 +29920,38 @@ var require_dist = __commonJS({
             )
           );
         }
-        dataSource = new import_js_sdk_common21.CompositeDataSource(
+        let memoryStoreInitialized = false;
+        const compositeDataSource = new import_js_sdk_common30.CompositeDataSource(
           initializers,
           synchronizers,
           fdv1FallbackSynchronizers,
-          logger
+          logger,
+          void 0,
+          void 0,
+          () => {
+            if (memoryStoreInitialized) {
+              initSuccess();
+            }
+          }
         );
-        payloadListener = createPayloadListener(dataSourceUpdates, logger, initSuccess);
+        dataSource = compositeDataSource;
+        payloadListener = createPayloadListener(
+          dataSourceUpdates,
+          logger,
+          initSuccess,
+          () => compositeDataSource.initializing,
+          () => {
+            memoryStoreInitialized = true;
+          }
+        );
       }
       return {
         config,
         logger,
         evaluator,
         featureStore,
+        readStore,
+        overrides,
         dataSource,
         payloadListener,
         eventProcessor,
@@ -28083,6 +29969,7 @@ var require_dist = __commonJS({
         this._initState = 0;
         this._lastKnownValuesWarningLogged = false;
         this._allFlagsStateLastKnownValuesWarningLogged = false;
+        this._allFlagsStateOverridesOnlyWarningLogged = false;
         this._eventFactoryDefault = new EventFactory(false);
         this._eventFactoryWithReasons = new EventFactory(true);
         const config = new Configuration(options, internalOptions);
@@ -28120,6 +30007,7 @@ var require_dist = __commonJS({
             internalOptions == null ? void 0 : internalOptions.userAgentHeaderName,
             startEventProcessor
           ));
+          this._readStore = this._featureStore;
           this.bigSegmentStatusProviderInternal = this._bigSegmentsManager.statusProvider;
           if (this._updateProcessor) {
             this._updateProcessor.start();
@@ -28129,11 +30017,14 @@ var require_dist = __commonJS({
         } else {
           let transactionalStore;
           let payloadListener;
+          let overrides;
           ({
             config: this._config,
             logger: this._logger,
             evaluator: this._evaluator,
             featureStore: transactionalStore,
+            readStore: this._readStore,
+            overrides,
             dataSource: this._dataSource,
             payloadListener,
             eventProcessor: this._eventProcessor,
@@ -28155,13 +30046,19 @@ var require_dist = __commonJS({
           ));
           this._featureStore = transactionalStore;
           this.bigSegmentStatusProviderInternal = this._bigSegmentsManager.statusProvider;
+          if (overrides) {
+            this._overrideLayer = overrides.layer;
+            this._overrideSink = overrides.sink;
+            this._overrideSource = overrides.source;
+            this._overridesReady = this._startOverrideSource(overrides.source, overrides.sink);
+          }
           if (this._dataSource) {
             this._dataSource.start(
               (_, payload) => {
                 payloadListener == null ? void 0 : payloadListener(payload);
               },
               (state, err) => {
-                if (state === import_js_sdk_common21.subsystem.DataSourceState.Closed && err) {
+                if (state === import_js_sdk_common30.subsystem.DataSourceState.Closed && err) {
                   this._dataSourceErrorHandler(err);
                 }
               },
@@ -28194,15 +30091,27 @@ var require_dist = __commonJS({
           );
         }
         if (this._initializedPromise) {
-          return this._clientWithTimeout(this._initializedPromise, options == null ? void 0 : options.timeout, this._logger);
+          return this._clientWithTimeout(
+            this._withOverridesLoaded(this._initializedPromise),
+            options == null ? void 0 : options.timeout,
+            this._logger
+          );
         }
         if (this._initState === 1) {
           this._initializedPromise = Promise.resolve(this);
-          return this._initializedPromise;
+          return this._clientWithTimeout(
+            this._withOverridesLoaded(this._initializedPromise),
+            options == null ? void 0 : options.timeout,
+            this._logger
+          );
         }
         if (this._initState === 2) {
           this._initializedPromise = Promise.reject(this._rejectionReason);
-          return this._initializedPromise;
+          return this._clientWithTimeout(
+            this._withOverridesLoaded(this._initializedPromise),
+            options == null ? void 0 : options.timeout,
+            this._logger
+          );
         }
         if (!this._initializedPromise) {
           this._initializedPromise = new Promise((resolve, reject) => {
@@ -28210,7 +30119,28 @@ var require_dist = __commonJS({
             this._initReject = reject;
           });
         }
-        return this._clientWithTimeout(this._initializedPromise, options == null ? void 0 : options.timeout, this._logger);
+        return this._clientWithTimeout(
+          this._withOverridesLoaded(this._initializedPromise),
+          options == null ? void 0 : options.timeout,
+          this._logger
+        );
+      }
+      /**
+       * Extends the initialization promise with the override source's initial load, when that load
+       * is still in progress. The initial load is part of starting the client, so the start handle
+       * that waitForInitialization returns settles after it, whether initialization succeeded or
+       * failed: an application that handles a failed start and evaluates anyway sees the overrides
+       * that were present at startup. The load never rejects this promise: a failed load is logged
+       * and the client runs without overrides.
+       */
+      _withOverridesLoaded(initialized) {
+        const overridesReady = this._overridesReady;
+        if (!overridesReady) {
+          return initialized;
+        }
+        initialized.catch(() => {
+        });
+        return overridesReady.then(() => initialized);
       }
       variation(key, context, defaultValue, callback) {
         var _a, _b, _c;
@@ -28232,7 +30162,7 @@ var require_dist = __commonJS({
           }),
           (_c = (_b = (_a = this._featureStore).getInitMetaData) == null ? void 0 : _b.call(_a)) == null ? void 0 : _c.environmentId
         ).then((detail) => {
-          callback == null ? void 0 : callback(null, detail.value);
+          this._runCallback(VARIATION_METHOD_NAME, callback, detail.value);
           return detail.value;
         });
       }
@@ -28251,12 +30181,21 @@ var require_dist = __commonJS({
               this._eventFactoryWithReasons,
               (res) => {
                 resolve(res.detail);
-                callback == null ? void 0 : callback(null, res.detail);
+                this._runCallback(VARIATION_METHOD_DETAIL_NAME, callback, res.detail);
               }
             );
           }),
           (_c = (_b = (_a = this._featureStore).getInitMetaData) == null ? void 0 : _b.call(_a)) == null ? void 0 : _c.environmentId
         );
+      }
+      // An exception from the callback is logged, so it cannot reject the returned promise.
+      _runCallback(methodName, callback, value) {
+        var _a;
+        try {
+          callback == null ? void 0 : callback(null, value);
+        } catch (err) {
+          (_a = this._logger) == null ? void 0 : _a.error(`${methodName} callback threw: ${(0, import_js_sdk_common30.safeString)(err)}`);
+        }
       }
       _typedEval(key, context, defaultValue, eventFactory, methodName, typeChecker) {
         var _a, _b, _c;
@@ -28292,7 +30231,7 @@ var require_dist = __commonJS({
           defaultValue,
           this._eventFactoryDefault,
           BOOL_VARIATION_METHOD_NAME,
-          (value) => [import_js_sdk_common21.TypeValidators.Boolean.is(value), import_js_sdk_common21.TypeValidators.Boolean.getType()]
+          (value) => [import_js_sdk_common30.TypeValidators.Boolean.is(value), import_js_sdk_common30.TypeValidators.Boolean.getType()]
         )).value;
       }
       async numberVariation(key, context, defaultValue) {
@@ -28302,7 +30241,7 @@ var require_dist = __commonJS({
           defaultValue,
           this._eventFactoryDefault,
           NUMBER_VARIATION_METHOD_NAME,
-          (value) => [import_js_sdk_common21.TypeValidators.Number.is(value), import_js_sdk_common21.TypeValidators.Number.getType()]
+          (value) => [import_js_sdk_common30.TypeValidators.Number.is(value), import_js_sdk_common30.TypeValidators.Number.getType()]
         )).value;
       }
       async stringVariation(key, context, defaultValue) {
@@ -28312,7 +30251,7 @@ var require_dist = __commonJS({
           defaultValue,
           this._eventFactoryDefault,
           STRING_VARIATION_METHOD_NAME,
-          (value) => [import_js_sdk_common21.TypeValidators.String.is(value), import_js_sdk_common21.TypeValidators.String.getType()]
+          (value) => [import_js_sdk_common30.TypeValidators.String.is(value), import_js_sdk_common30.TypeValidators.String.getType()]
         )).value;
       }
       jsonVariation(key, context, defaultValue) {
@@ -28343,7 +30282,7 @@ var require_dist = __commonJS({
           defaultValue,
           this._eventFactoryWithReasons,
           BOOL_VARIATION_DETAIL_METHOD_NAME,
-          (value) => [import_js_sdk_common21.TypeValidators.Boolean.is(value), import_js_sdk_common21.TypeValidators.Boolean.getType()]
+          (value) => [import_js_sdk_common30.TypeValidators.Boolean.is(value), import_js_sdk_common30.TypeValidators.Boolean.getType()]
         );
       }
       numberVariationDetail(key, context, defaultValue) {
@@ -28353,7 +30292,7 @@ var require_dist = __commonJS({
           defaultValue,
           this._eventFactoryWithReasons,
           NUMBER_VARIATION_DETAIL_METHOD_NAME,
-          (value) => [import_js_sdk_common21.TypeValidators.Number.is(value), import_js_sdk_common21.TypeValidators.Number.getType()]
+          (value) => [import_js_sdk_common30.TypeValidators.Number.is(value), import_js_sdk_common30.TypeValidators.Number.getType()]
         );
       }
       stringVariationDetail(key, context, defaultValue) {
@@ -28363,7 +30302,7 @@ var require_dist = __commonJS({
           defaultValue,
           this._eventFactoryWithReasons,
           STRING_VARIATION_DETAIL_METHOD_NAME,
-          (value) => [import_js_sdk_common21.TypeValidators.String.is(value), import_js_sdk_common21.TypeValidators.String.getType()]
+          (value) => [import_js_sdk_common30.TypeValidators.String.is(value), import_js_sdk_common30.TypeValidators.String.getType()]
         );
       }
       jsonVariationDetail(key, context, defaultValue) {
@@ -28401,10 +30340,11 @@ var require_dist = __commonJS({
                   `Unrecognized MigrationState for "${key}"; returning default value.`
                 );
                 this._onError(error2);
-                const reason = {
+                const errorReason = {
                   kind: "ERROR",
                   errorKind: ErrorKinds3.WrongType
                 };
+                const reason = detail2.reason.overrideAffected ? markOverrideAffected(errorReason) : errorReason;
                 resolve({
                   detail: {
                     value: defaultValue,
@@ -28455,103 +30395,191 @@ var require_dist = __commonJS({
       }
       allFlagsState(context, options, callback) {
         var _a, _b, _c;
+        const runCallback = (res) => {
+          this._runCallback("allFlagsState", callback, res);
+        };
+        const logEvalError = (err) => {
+          var _a2;
+          (_a2 = this._logger) == null ? void 0 : _a2.error(`Error while evaluating all flags: ${(0, import_js_sdk_common30.safeString)(err)}`);
+        };
         if (this._config.offline) {
           (_a = this._logger) == null ? void 0 : _a.info("allFlagsState() called in offline mode. Returning empty state.");
-          const allFlagState = new FlagsStateBuilder(false, false).build();
-          callback == null ? void 0 : callback(null, allFlagState);
+          const allFlagState = emptyInvalidState();
+          runCallback(allFlagState);
           return Promise.resolve(allFlagState);
         }
-        const evalContext = import_js_sdk_common21.Context.fromLDContext(context);
+        const evalContext = import_js_sdk_common30.Context.fromLDContext(context);
         if (!evalContext.valid) {
           (_c = this._logger) == null ? void 0 : _c.info(`${(_b = evalContext.message) != null ? _b : "Invalid context."}. Returning empty state.`);
-          return Promise.resolve(new FlagsStateBuilder(false, false).build());
+          return Promise.resolve(emptyInvalidState());
         }
         return new Promise((resolve) => {
-          const doEval = (valid) => this._featureStore.all(VersionedDataKinds.Features, (allFlags) => {
+          const evaluateAll = (valid, allFlags) => {
             const builder = new FlagsStateBuilder(valid, !!(options == null ? void 0 : options.withReasons));
             const clientOnly = !!(options == null ? void 0 : options.clientSideOnly);
             const detailsOnlyIfTracked = !!(options == null ? void 0 : options.detailsOnlyForTrackedFlags);
+            const finish = () => {
+              const res = builder.build();
+              resolve(res);
+              runCallback(res);
+            };
+            const completeCheck = (iterCb, step) => {
+              try {
+                step();
+              } catch (err) {
+                logEvalError(err);
+              } finally {
+                iterCb(true);
+              }
+            };
             allAsync(
               Object.values(allFlags),
               (storeItem, iterCb) => {
                 var _a2;
                 const flag = storeItem;
-                if (clientOnly && !((_a2 = flag.clientSideAvailability) == null ? void 0 : _a2.usingEnvironmentId)) {
-                  iterCb(true);
-                  return;
-                }
-                this._evaluator.evaluateCb(flag, evalContext, (res) => {
+                let added = false;
+                let reported = false;
+                const reportError = (message) => {
                   var _a3;
-                  if (res.isError) {
+                  if (reported) {
+                    return;
+                  }
+                  reported = true;
+                  try {
                     this._onError(
                       new Error(
-                        `Error for feature flag "${flag.key}" while evaluating all flags: ${res.message}`
+                        `Error for feature flag "${flag.key}" while evaluating all flags: ${message}`
                       )
                     );
+                  } catch (err) {
+                    (_a3 = this._logger) == null ? void 0 : _a3.error(`allFlagsState error listener threw: ${(0, import_js_sdk_common30.safeString)(err)}`);
+                  }
+                };
+                const addResult = (res) => {
+                  var _a3;
+                  if (added) {
+                    return;
                   }
                   const requireExperimentData = isExperiment(flag, res.detail.reason);
+                  let trackEvents = flag.trackEvents || requireExperimentData;
+                  let trackReason = requireExperimentData;
+                  let { debugEventsUntilDate } = flag;
+                  if (res.overrideAffected) {
+                    trackEvents = false;
+                    trackReason = false;
+                    debugEventsUntilDate = void 0;
+                  }
                   builder.addFlag(
                     flag,
                     res.detail.value,
                     (_a3 = res.detail.variationIndex) != null ? _a3 : void 0,
                     res.detail.reason,
-                    flag.trackEvents || requireExperimentData,
-                    requireExperimentData,
+                    trackEvents,
+                    trackReason,
+                    debugEventsUntilDate,
                     detailsOnlyIfTracked,
                     res.prerequisites
                   );
+                  added = true;
+                  if (res.isError) {
+                    reportError(res.message);
+                  }
+                };
+                try {
+                  if (clientOnly && !((_a2 = flag.clientSideAvailability) == null ? void 0 : _a2.usingEnvironmentId)) {
+                    iterCb(true);
+                    return;
+                  }
+                } catch (err) {
+                  logEvalError(err);
                   iterCb(true);
-                });
+                  return;
+                }
+                try {
+                  this._evaluator.evaluateCb(
+                    flag,
+                    evalContext,
+                    (res) => completeCheck(iterCb, () => addResult(res))
+                  );
+                } catch (err) {
+                  completeCheck(iterCb, () => {
+                    const message = (0, import_js_sdk_common30.errorMessage)(err);
+                    if (added) {
+                      reportError(message);
+                    } else {
+                      addResult(EvalResult.forError(ErrorKinds3.MalformedFlag, message));
+                    }
+                  });
+                }
               },
-              () => {
-                const res = builder.build();
-                callback == null ? void 0 : callback(null, res);
-                resolve(res);
-              }
+              finish
             );
-          });
-          if (!this.initialized()) {
-            this._featureStore.initialized((storeInitialized) => {
-              var _a2, _b2;
-              let valid = true;
-              if (storeInitialized) {
-                if (!this._allFlagsStateLastKnownValuesWarningLogged) {
-                  this._allFlagsStateLastKnownValuesWarningLogged = true;
-                  (_a2 = this._logger) == null ? void 0 : _a2.warn(
-                    "Called allFlagsState before client initialization; using last known values from data store. This message is logged once."
+          };
+          const doEval = (valid) => this._readStore.all(
+            VersionedDataKinds.Features,
+            (allFlags) => evaluateAll(valid, allFlags)
+          );
+          if (this.initialized()) {
+            doEval(true);
+            return;
+          }
+          this._featureStore.initialized((storeInitialized) => {
+            var _a2;
+            if (storeInitialized) {
+              if (!this._allFlagsStateLastKnownValuesWarningLogged) {
+                this._allFlagsStateLastKnownValuesWarningLogged = true;
+                (_a2 = this._logger) == null ? void 0 : _a2.warn(
+                  "Called allFlagsState before client initialization; using last known values from data store. This message is logged once."
+                );
+              }
+              doEval(true);
+              return;
+            }
+            this._readStore.all(VersionedDataKinds.Features, (allFlags) => {
+              var _a3, _b2, _c2;
+              const overrideFlags = (_a3 = this._overrideLayer) == null ? void 0 : _a3.all(VersionedDataKinds.Features);
+              if (overrideFlags && Object.keys(overrideFlags).length > 0) {
+                if (!this._allFlagsStateOverridesOnlyWarningLogged) {
+                  this._allFlagsStateOverridesOnlyWarningLogged = true;
+                  (_b2 = this._logger) == null ? void 0 : _b2.warn(
+                    "Called allFlagsState before client initialization; returning flags from the override layer and the data store. This message is logged once."
                   );
                 }
-              } else {
-                (_b2 = this._logger) == null ? void 0 : _b2.warn(
-                  "Called allFlagsState before client initialization. Data store not available; returning empty state"
-                );
-                valid = false;
+                evaluateAll(true, allFlags);
+                return;
               }
-              doEval(valid);
+              (_c2 = this._logger) == null ? void 0 : _c2.warn(
+                "Called allFlagsState before client initialization. Data store not available; returning empty state"
+              );
+              evaluateAll(false, allFlags);
             });
-          } else {
-            doEval(true);
-          }
+          });
         });
       }
       secureModeHash(context) {
-        const checkedContext = import_js_sdk_common21.Context.fromLDContext(context);
+        const checkedContext = import_js_sdk_common30.Context.fromLDContext(context);
         const key = checkedContext.valid ? checkedContext.canonicalKey : void 0;
         if (!this._platform.crypto.createHmac) {
           throw new Error("Platform must implement createHmac");
         }
         const hmac = this._platform.crypto.createHmac("sha256", this._sdkKey);
         if (key === void 0) {
-          throw new import_js_sdk_common21.LDClientError("Could not generate secure mode hash for invalid context");
+          throw new import_js_sdk_common30.LDClientError("Could not generate secure mode hash for invalid context");
         }
         hmac.update(key);
         return hmac.digest("hex");
       }
       close() {
-        var _a, _b;
+        var _a, _b, _c, _d, _e;
+        (_a = this._overrideSink) == null ? void 0 : _a.close();
+        try {
+          (_b = this._overrideSource) == null ? void 0 : _b.close();
+        } catch (err) {
+          (_c = this._logger) == null ? void 0 : _c.error(`Unable to close the override source: ${err}`);
+        }
         this._eventProcessor.close();
-        (_a = this._updateProcessor) == null ? void 0 : _a.close();
-        (_b = this._dataSource) == null ? void 0 : _b.stop();
+        (_d = this._updateProcessor) == null ? void 0 : _d.close();
+        (_e = this._dataSource) == null ? void 0 : _e.stop();
         this._featureStore.close();
         this._bigSegmentsManager.close();
       }
@@ -28560,12 +30588,12 @@ var require_dist = __commonJS({
       }
       track(key, context, data, metricValue) {
         var _a, _b;
-        const checkedContext = import_js_sdk_common21.Context.fromLDContext(context);
+        const checkedContext = import_js_sdk_common30.Context.fromLDContext(context);
         if (!checkedContext.valid) {
           (_a = this._logger) == null ? void 0 : _a.warn(ClientMessages.MissingContextKeyNoEvent);
           return;
         }
-        if (metricValue !== void 0 && !import_js_sdk_common21.TypeValidators.Number.is(metricValue)) {
+        if (metricValue !== void 0 && !import_js_sdk_common30.TypeValidators.Number.is(metricValue)) {
           (_b = this._logger) == null ? void 0 : _b.warn(ClientMessages.invalidMetricValue(typeof metricValue));
         }
         this._eventProcessor.sendEvent(
@@ -28581,7 +30609,7 @@ var require_dist = __commonJS({
       }
       identify(context) {
         var _a;
-        const checkedContext = import_js_sdk_common21.Context.fromLDContext(context);
+        const checkedContext = import_js_sdk_common30.Context.fromLDContext(context);
         if (!checkedContext.valid) {
           (_a = this._logger) == null ? void 0 : _a.warn(ClientMessages.MissingContextKeyNoEvent);
           return;
@@ -28606,20 +30634,20 @@ var require_dist = __commonJS({
           cb(EvalResult.forError(ErrorKinds3.ClientNotReady, void 0, defaultValue));
           return;
         }
-        const evalContext = import_js_sdk_common21.Context.fromLDContext(context);
+        const evalContext = import_js_sdk_common30.Context.fromLDContext(context);
         if (!evalContext.valid) {
           this._onError(
-            new import_js_sdk_common21.LDClientError(
+            new import_js_sdk_common30.LDClientError(
               `${(_b = evalContext.message) != null ? _b : "Context not valid;"} returning default value.`
             )
           );
           cb(EvalResult.forError(ErrorKinds3.UserNotSpecified, void 0, defaultValue));
           return;
         }
-        this._featureStore.get(VersionedDataKinds.Features, flagKey, (item) => {
+        this._readStore.get(VersionedDataKinds.Features, flagKey, (item) => {
           const flag = item;
           if (!flag) {
-            const error2 = new import_js_sdk_common21.LDClientError(
+            const error2 = new import_js_sdk_common30.LDClientError(
               `Unknown feature flag "${flagKey}"; returning default value`
             );
             this._onError(error2);
@@ -28647,6 +30675,10 @@ var require_dist = __commonJS({
                     `Did not receive expected type (${type}) evaluating feature flag "${flagKey}"`,
                     defaultValue
                   );
+                  if (evalRes.overrideAffected) {
+                    errorRes.detail.reason = markOverrideAffected(errorRes.detail.reason);
+                    errorRes.overrideAffected = true;
+                  }
                   this._sendEvalEvent(errorRes, eventFactory, flag, evalContext, defaultValue);
                   cb(errorRes, flag);
                   return;
@@ -28665,17 +30697,29 @@ var require_dist = __commonJS({
           this._eventProcessor.sendEvent(__spreadValues({}, event));
         });
         this._eventProcessor.sendEvent(
-          eventFactory.evalEventServer(flag, evalContext, evalRes.detail, defaultValue, void 0)
+          eventFactory.evalEventServer(
+            flag,
+            evalContext,
+            evalRes.detail,
+            defaultValue,
+            void 0,
+            evalRes.overrideAffected
+          )
         );
       }
       _evaluateIfPossible(flagKey, context, defaultValue, eventFactory, cb, typeChecker) {
+        var _a;
         if (!this.initialized()) {
+          if ((_a = this._overrideLayer) == null ? void 0 : _a.get(VersionedDataKinds.Features, flagKey)) {
+            this._variationInternal(flagKey, context, defaultValue, eventFactory, cb, typeChecker);
+            return;
+          }
           this._featureStore.initialized((storeInitialized) => {
-            var _a, _b;
+            var _a2, _b;
             if (storeInitialized) {
               if (!this._lastKnownValuesWarningLogged) {
                 this._lastKnownValuesWarningLogged = true;
-                (_a = this._logger) == null ? void 0 : _a.warn(
+                (_a2 = this._logger) == null ? void 0 : _a2.warn(
                   "Variation called before LaunchDarkly client initialization completed (did you wait for the 'ready' event?) - using last known values from feature store. This message is logged once."
                 );
               }
@@ -28690,6 +30734,26 @@ var require_dist = __commonJS({
           return;
         }
         this._variationInternal(flagKey, context, defaultValue, eventFactory, cb, typeChecker);
+      }
+      /**
+       * Starts the override source. The returned promise settles when the source's initial load has
+       * completed, also when it failed, and never rejects. A failure never prevents the client from
+       * operating: the layer stays as it was and the failure is logged. The load is part of starting
+       * the client, so waitForInitialization awaits this promise; evaluation does not.
+       */
+      _startOverrideSource(source, sink) {
+        let started;
+        try {
+          started = Promise.resolve(source.start(sink));
+        } catch (err) {
+          started = Promise.reject(err);
+        }
+        return started.catch((err) => {
+          var _a;
+          (_a = this._logger) == null ? void 0 : _a.error(`Unable to start the override source: ${err}`);
+        }).then(() => {
+          this._overridesReady = void 0;
+        });
       }
       _dataSourceErrorHandler(e) {
         var _a;
@@ -28724,12 +30788,12 @@ var require_dist = __commonJS({
        */
       _clientWithTimeout(basePromise, timeout, logger) {
         if (timeout) {
-          const cancelableTimeout = (0, import_js_sdk_common21.cancelableTimedPromise)(timeout, "waitForInitialization");
+          const cancelableTimeout = (0, import_js_sdk_common30.cancelableTimedPromise)(timeout, "waitForInitialization");
           return Promise.race([
             basePromise.then(() => this),
             cancelableTimeout.promise.then(() => this)
           ]).catch((reason) => {
-            if (reason instanceof import_js_sdk_common21.LDTimeoutError) {
+            if (reason instanceof import_js_sdk_common30.LDTimeoutError) {
               logger == null ? void 0 : logger.error(reason.message);
             }
             throw reason;
@@ -28738,6 +30802,7 @@ var require_dist = __commonJS({
         return basePromise;
       }
     };
+    var import_js_sdk_common31 = require_cjs();
     async function safeCall(method) {
       try {
         const res = await method();
@@ -29025,18 +31090,9 @@ var require_dist = __commonJS({
         if (!this._latencyTracking) {
           return method();
         }
-        let start;
-        let end;
-        let result;
-        if (typeof performance !== "undefined") {
-          start = performance.now();
-          result = await method();
-          end = performance.now();
-        } else {
-          start = Date.now();
-          result = await method();
-          end = Date.now();
-        }
+        const start = (0, import_js_sdk_common31.monotonicNow)();
+        const result = await method();
+        const end = (0, import_js_sdk_common31.monotonicNow)();
         const latency = end - start;
         tracker.latency(origin2, latency);
         return result;
@@ -29085,13 +31141,13 @@ var require_dist = __commonJS({
         return (ldClientContext, featureStore, initSuccessHandler, errorHandler) => this.create(ldClientContext, featureStore, initSuccessHandler, errorHandler);
       }
     };
-    var import_js_sdk_common23 = require_cjs();
+    var import_js_sdk_common33 = require_cjs();
     var TRUE_VARIATION_INDEX = 0;
     var FALSE_VARIATION_INDEX = 1;
     function variationForBoolean(val) {
       return val ? TRUE_VARIATION_INDEX : FALSE_VARIATION_INDEX;
     }
-    var import_js_sdk_common22 = require_cjs();
+    var import_js_sdk_common32 = require_cjs();
     var TestDataRuleBuilder = class _TestDataRuleBuilder {
       /**
        * @internal
@@ -29126,7 +31182,7 @@ var require_dist = __commonJS({
         this._clauses.push({
           contextKind,
           attribute,
-          attributeReference: new import_js_sdk_common22.AttributeReference(attribute),
+          attributeReference: new import_js_sdk_common32.AttributeReference(attribute),
           op: "in",
           values,
           negate: false
@@ -29153,7 +31209,7 @@ var require_dist = __commonJS({
         this._clauses.push({
           contextKind,
           attribute,
-          attributeReference: new import_js_sdk_common22.AttributeReference(attribute),
+          attributeReference: new import_js_sdk_common32.AttributeReference(attribute),
           op: "in",
           values,
           negate: true
@@ -29175,7 +31231,7 @@ var require_dist = __commonJS({
        * @return the flag rule builder
        */
       thenReturn(variation) {
-        if (import_js_sdk_common22.TypeValidators.Boolean.is(variation)) {
+        if (import_js_sdk_common32.TypeValidators.Boolean.is(variation)) {
           this._flagBuilder.booleanFlag();
           return this.thenReturn(variationForBoolean(variation));
         }
@@ -29296,7 +31352,7 @@ var require_dist = __commonJS({
        * @return the flag builder
        */
       fallthroughVariation(variation) {
-        if (import_js_sdk_common23.TypeValidators.Boolean.is(variation)) {
+        if (import_js_sdk_common33.TypeValidators.Boolean.is(variation)) {
           return this.booleanFlag().fallthroughVariation(variationForBoolean(variation));
         }
         this._data.fallthroughVariation = variation;
@@ -29315,7 +31371,7 @@ var require_dist = __commonJS({
        * @return the flag builder
        */
       offVariation(variation) {
-        if (import_js_sdk_common23.TypeValidators.Boolean.is(variation)) {
+        if (import_js_sdk_common33.TypeValidators.Boolean.is(variation)) {
           return this.booleanFlag().offVariation(variationForBoolean(variation));
         }
         this._data.offVariation = variation;
@@ -29351,7 +31407,7 @@ var require_dist = __commonJS({
        * @return the flag builder
        */
       valueForAll(value) {
-        return this.variations(value).variationForAll(0);
+        return this.variations(value).variationForAll(0).offVariation(0);
       }
       /**
        * Sets the flag to return the specified variation for a specific context key
@@ -29395,7 +31451,7 @@ var require_dist = __commonJS({
        * @return the flag builder
        */
       variationForContext(contextKind, contextKey, variation) {
-        if (import_js_sdk_common23.TypeValidators.Boolean.is(variation)) {
+        if (import_js_sdk_common33.TypeValidators.Boolean.is(variation)) {
           return this.booleanFlag().variationForContext(
             contextKind,
             contextKey,
@@ -29581,8 +31637,8 @@ var require_dist = __commonJS({
         this._featureStore = _featureStore;
         this._onStop = _onStop;
         this._listeners = _listeners;
-        this._flags = __spreadValues({}, initialFlags);
-        this._segments = __spreadValues({}, initialSegments);
+        this._flags = Object.assign(/* @__PURE__ */ Object.create(null), initialFlags);
+        this._segments = Object.assign(/* @__PURE__ */ Object.create(null), initialSegments);
       }
       async start() {
         this._listeners.forEach(({ processJson }) => {
@@ -29600,12 +31656,64 @@ var require_dist = __commonJS({
         return this._featureStore.upsert(kind, value);
       }
     };
+    var import_js_sdk_common34 = require_cjs();
+    var TestDataSourceFDv2 = class {
+      /**
+       * @param _role How the data system uses this source.
+       * @param _makeFullPayload Makes a full payload of the current test data.
+       * @param _onStart Receives this source when it starts as a synchronizer.
+       * @param _onStop Receives this source when it stops.
+       */
+      constructor(_role, _makeFullPayload, _onStart, _onStop) {
+        this._role = _role;
+        this._makeFullPayload = _makeFullPayload;
+        this._onStart = _onStart;
+        this._onStop = _onStop;
+        this._started = false;
+      }
+      start(dataCallback, statusCallback) {
+        if (this._started) {
+          return;
+        }
+        this._started = true;
+        if (this._role === "initializer") {
+          statusCallback(import_js_sdk_common34.subsystem.DataSourceState.Valid);
+          this._sendFullPayload(dataCallback);
+          statusCallback(import_js_sdk_common34.subsystem.DataSourceState.Closed);
+          return;
+        }
+        this._dataCallback = dataCallback;
+        this._onStart(this);
+        statusCallback(import_js_sdk_common34.subsystem.DataSourceState.Valid);
+        this._sendFullPayload(dataCallback);
+      }
+      _sendFullPayload(dataCallback) {
+        const payload = this._makeFullPayload();
+        dataCallback(true, { payload });
+      }
+      /**
+       * Sends a change payload to the data system. A change payload is not a basis.
+       */
+      sendPayload(payload) {
+        var _a;
+        (_a = this._dataCallback) == null ? void 0 : _a.call(this, false, { payload });
+      }
+      stop() {
+        this._dataCallback = void 0;
+        this._onStop(this);
+      }
+    };
+    function fdv2Update(kind, key, item) {
+      return { kind, key, version: item.version, object: item };
+    }
     var TestData = class {
       constructor() {
-        this._currentFlags = {};
-        this._currentSegments = {};
+        this._currentFlags = /* @__PURE__ */ Object.create(null);
+        this._currentSegments = /* @__PURE__ */ Object.create(null);
         this._dataSources = [];
-        this._flagBuilders = {};
+        this._flagBuilders = /* @__PURE__ */ Object.create(null);
+        this._fdv2Synchronizers = [];
+        this._fdv2Version = 0;
       }
       /**
        * Get a factory for update processors that will be attached to this TestData instance.
@@ -29632,6 +31740,47 @@ var require_dist = __commonJS({
           this._dataSources.push(newSource);
           return newSource;
         };
+      }
+      /**
+       * Creates an FDv2 data source that gets its data from this `TestData` instance.
+       *
+       * @param role how the data system uses the source
+       * @returns an FDv2 data source
+       *
+       * @internal
+       */
+      createFDv2Source(role) {
+        return new TestDataSourceFDv2(
+          role,
+          () => this._makeFDv2FullPayload(),
+          (source) => {
+            this._fdv2Synchronizers.push(source);
+          },
+          (source) => {
+            const index = this._fdv2Synchronizers.indexOf(source);
+            if (index > -1) {
+              this._fdv2Synchronizers.splice(index, 1);
+            }
+          }
+        );
+      }
+      _makeFDv2Payload(type, updates) {
+        const version = this._fdv2Version;
+        this._fdv2Version += 1;
+        return { version, state: String(version), type, updates };
+      }
+      _makeFDv2FullPayload() {
+        const flagUpdates = Object.entries(this._currentFlags).map(
+          ([key, flag]) => fdv2Update("flag", key, flag)
+        );
+        const segmentUpdates = Object.entries(this._currentSegments).map(
+          ([key, segment]) => fdv2Update("segment", key, segment)
+        );
+        return this._makeFDv2Payload("full", [...flagUpdates, ...segmentUpdates]);
+      }
+      _sendFDv2Change(kind, item) {
+        const payload = this._makeFDv2Payload("partial", [fdv2Update(kind, item.key, item)]);
+        [...this._fdv2Synchronizers].forEach((source) => source.sendPayload(payload));
       }
       /**
        * Creates or copies a {@link TestDataFlagBuilder} for building a test flag configuration.
@@ -29682,6 +31831,7 @@ var require_dist = __commonJS({
         const newFlag = flagBuilder.build(oldVersion + 1);
         this._currentFlags[flagKey] = newFlag;
         this._flagBuilders[flagKey] = flagBuilder.clone();
+        this._sendFDv2Change("flag", newFlag);
         return Promise.all(
           this._dataSources.map((impl) => impl.upsert(VersionedDataKinds.Features, newFlag))
         );
@@ -29707,9 +31857,12 @@ var require_dist = __commonJS({
       usePreconfiguredFlag(inConfig) {
         const flagConfig = JSON.parse(JSON.stringify(inConfig));
         const oldItem = this._currentFlags[flagConfig.key];
-        const newItem = __spreadProps(__spreadValues({}, flagConfig), { version: oldItem ? oldItem.version + 1 : flagConfig.version });
+        const oldVersion = oldItem ? oldItem.version : 0;
+        const providedVersion = typeof flagConfig.version === "number" ? flagConfig.version : 0;
+        const newItem = __spreadProps(__spreadValues({}, flagConfig), { version: Math.max(providedVersion, oldVersion + 1) });
         processFlag(newItem);
         this._currentFlags[flagConfig.key] = newItem;
+        this._sendFDv2Change("flag", newItem);
         return Promise.all(
           this._dataSources.map((impl) => impl.upsert(VersionedDataKinds.Features, newItem))
         );
@@ -29733,11 +31886,14 @@ var require_dist = __commonJS({
       usePreconfiguredSegment(inConfig) {
         const segmentConfig = JSON.parse(JSON.stringify(inConfig));
         const oldItem = this._currentSegments[segmentConfig.key];
+        const oldVersion = oldItem ? oldItem.version : 0;
+        const providedVersion = typeof segmentConfig.version === "number" ? segmentConfig.version : 0;
         const newItem = __spreadProps(__spreadValues({}, segmentConfig), {
-          version: oldItem ? oldItem.version + 1 : segmentConfig.version
+          version: oldItem ? oldVersion + 1 : Math.max(providedVersion, 1)
         });
         processSegment(newItem);
         this._currentSegments[segmentConfig.key] = newItem;
+        this._sendFDv2Change("segment", newItem);
         return Promise.all(
           this._dataSources.map((impl) => impl.upsert(VersionedDataKinds.Segments, newItem))
         );
@@ -29777,7 +31933,7 @@ var require_Emits = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/Emits.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.Emits = void 0;
+    exports.Emits = Emits;
     function Emits(Base) {
       return class WithEvents extends Base {
         on(eventName, listener) {
@@ -29838,7 +31994,6 @@ var require_Emits = __commonJS({
         }
       };
     }
-    exports.Emits = Emits;
   }
 });
 
@@ -29900,8 +32055,45 @@ var require_NodeCrypto = __commonJS({
 var require_NodeFilesystem = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/platform/NodeFilesystem.js"(exports) {
     "use strict";
+    var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar = exports && exports.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) {
+          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        }
+        __setModuleDefault(result, mod);
+        return result;
+      };
+    })();
     Object.defineProperty(exports, "__esModule", { value: true });
-    var fs4 = __require("fs");
+    var fs4 = __importStar(__require("fs"));
     var fsPromises = fs4.promises;
     var NodeFilesystem = class {
       async getFileTimestamp(path) {
@@ -29911,10 +32103,26 @@ var require_NodeFilesystem = __commonJS({
       async readFile(path) {
         return fsPromises.readFile(path, "utf8");
       }
+      async getFileStats(path) {
+        try {
+          const stat2 = await fsPromises.stat(path);
+          return { timestamp: stat2.mtimeMs, size: stat2.size };
+        } catch (err) {
+          const { code } = err;
+          if (code === "ENOENT" || code === "ENOTDIR") {
+            return void 0;
+          }
+          throw err;
+        }
+      }
       watch(path, callback) {
-        return fs4.watch(path, { persistent: false }, (eventType) => {
-          callback(eventType, path);
+        const watcher = fs4.watch(path, { persistent: false }, (eventType, changedName) => {
+          callback(eventType, path, typeof changedName === "string" ? changedName : void 0);
         });
+        watcher.on("error", () => {
+          callback("error", path);
+        });
+        return watcher;
       }
     };
     exports.default = NodeFilesystem;
@@ -29925,10 +32133,47 @@ var require_NodeFilesystem = __commonJS({
 var require_NodeInfo = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/platform/NodeInfo.js"(exports) {
     "use strict";
+    var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar = exports && exports.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) {
+          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        }
+        __setModuleDefault(result, mod);
+        return result;
+      };
+    })();
     Object.defineProperty(exports, "__esModule", { value: true });
-    var os5 = __require("os");
+    var os5 = __importStar(__require("os"));
     var sdkName = "@launchdarkly/node-server-sdk";
-    var sdkVersion = "9.14.1";
+    var sdkVersion = "9.18.0";
     function processPlatformName(name) {
       switch (name) {
         case "darwin":
@@ -31077,542 +33322,633 @@ var require_dist3 = __commonJS({
   }
 });
 
-// node_modules/launchdarkly-eventsource/lib/retry-delay.js
-var require_retry_delay = __commonJS({
-  "node_modules/launchdarkly-eventsource/lib/retry-delay.js"(exports, module) {
-    function RetryDelayStrategy(baseDelayMillis, resetIntervalMillis, backoff, jitter) {
-      var currentBaseDelay = baseDelayMillis;
-      var retryCount = 0;
-      var goodSince;
-      return {
-        nextRetryDelay: function(currentTimeMillis) {
-          if (goodSince && resetIntervalMillis && currentTimeMillis - goodSince >= resetIntervalMillis) {
-            retryCount = 0;
-          }
-          goodSince = null;
-          var delay = backoff ? backoff(currentBaseDelay, retryCount) : currentBaseDelay;
-          retryCount++;
-          return jitter ? jitter(delay) : delay;
-        },
-        setGoodSince: function(goodSinceTimeMillis) {
-          goodSince = goodSinceTimeMillis;
-        },
-        setBaseDelay: function(baseDelay) {
-          currentBaseDelay = baseDelay;
-          retryCount = 0;
-        }
-      };
-    }
-    function defaultBackoff(maxDelayMillis) {
-      return function(baseDelayMillis, retryCount) {
-        var d = baseDelayMillis * Math.pow(2, retryCount);
-        return d > maxDelayMillis ? maxDelayMillis : d;
-      };
-    }
-    function defaultJitter(ratio) {
-      return function(computedDelayMillis) {
-        return computedDelayMillis - Math.trunc(Math.random() * ratio * computedDelayMillis);
-      };
-    }
-    module.exports = {
-      RetryDelayStrategy,
-      defaultBackoff,
-      defaultJitter
+// node_modules/@launchdarkly/eventsource/dist/index.cjs
+var require_dist4 = __commonJS({
+  "node_modules/@launchdarkly/eventsource/dist/index.cjs"(exports, module) {
+    "use strict";
+    var W = Object.defineProperty;
+    var Oe = Object.defineProperties;
+    var Pe = Object.getOwnPropertyDescriptor;
+    var De = Object.getOwnPropertyDescriptors;
+    var Be = Object.getOwnPropertyNames;
+    var ye = Object.getOwnPropertySymbols;
+    var pe = Object.prototype.hasOwnProperty;
+    var Ie = Object.prototype.propertyIsEnumerable;
+    var ge = (n, e, t) => e in n ? W(n, e, { enumerable: true, configurable: true, writable: true, value: t }) : n[e] = t;
+    var me = (n, e) => {
+      for (var t in e || (e = {})) pe.call(e, t) && ge(n, t, e[t]);
+      if (ye) for (var t of ye(e)) Ie.call(e, t) && ge(n, t, e[t]);
+      return n;
     };
-  }
-});
-
-// node_modules/launchdarkly-eventsource/lib/capacity.js
-var require_capacity = __commonJS({
-  "node_modules/launchdarkly-eventsource/lib/capacity.js"(exports, module) {
-    function CalculateCapacity(currentCapacity, requiredCapacity, maxOverAllocation) {
-      if (requiredCapacity > currentCapacity) {
-        let newCapacity = requiredCapacity;
-        if (newCapacity < Buffer.poolSize) {
-          newCapacity = Buffer.poolSize;
-        }
-        let doubleCapacity = currentCapacity * 2;
-        if (newCapacity < doubleCapacity) {
-          newCapacity = doubleCapacity;
-        }
-        const overAllocation = newCapacity - requiredCapacity;
-        if (overAllocation > maxOverAllocation) {
-          newCapacity = requiredCapacity + maxOverAllocation;
-        }
-        return [true, newCapacity];
-      }
-      return [false, 0];
+    var ve = (n, e) => Oe(n, De(e));
+    var ke = (n, e) => {
+      for (var t in e) W(n, t, { get: e[t], enumerable: true });
+    };
+    var He = (n, e, t, s) => {
+      if (e && typeof e == "object" || typeof e == "function") for (let d of Be(e)) !pe.call(n, d) && d !== t && W(n, d, { get: () => e[d], enumerable: !(s = Pe(e, d)) || s.enumerable });
+      return n;
+    };
+    var _e = (n) => He(W({}, "__esModule", { value: true }), n);
+    var Ge = {};
+    ke(Ge, { CLOSED: () => z, CONNECTING: () => re, OPEN: () => le, createDefaultEventRegistry: () => Q, createEventSource: () => Te });
+    module.exports = _e(Ge);
+    function I(n, e) {
+      let t = {};
+      return Object.defineProperty(t, "type", { writable: false, value: n, enumerable: true }), e && Object.keys(e).forEach((s) => {
+        Object.defineProperty(t, s, { writable: false, value: e[s], enumerable: true });
+      }), t;
     }
-    module.exports = CalculateCapacity;
-  }
-});
-
-// node_modules/launchdarkly-eventsource/lib/eventsource.js
-var require_eventsource2 = __commonJS({
-  "node_modules/launchdarkly-eventsource/lib/eventsource.js"(exports, module) {
-    var retryDelay = require_retry_delay();
-    var CalculateCapacity = require_capacity();
-    var parse = __require("url").parse;
-    var URL2 = __require("url").URL;
-    var events = __require("events");
-    var https2 = __require("https");
-    var http3 = __require("http");
-    var util4 = __require("util");
-    var httpsOptions = [
-      "pfx",
-      "key",
-      "passphrase",
-      "cert",
-      "ca",
-      "ciphers",
-      "rejectUnauthorized",
-      "secureProtocol",
-      "servername",
-      "checkServerIdentity"
-    ];
-    var bom = [239, 187, 191];
-    var colon = 58;
-    var space = 32;
-    var lineFeed = 10;
-    var carriageReturn = 13;
-    var MAX_OVER_ALLOCATION = 1024 * 1024;
-    var MAX_SERVER_DIRECTED_RETRY_DELAY_MILLIS = 60 * 60 * 1e3;
-    function hasBom(buf) {
-      return bom.every(function(charCode, index) {
-        return buf[index] === charCode;
-      });
+    var Ee = (n, e) => globalThis.fetch(n, e);
+    var he = ["GET", "HEAD"];
+    function je(n) {
+      let e = {};
+      return n.forEach ? (n.forEach((t, s) => {
+        e[s.toLowerCase()] = t;
+      }), e) : n.entries ? (Array.from(n.entries()).forEach(([t, s]) => {
+        e[t.toLowerCase()] = s;
+      }), e) : null;
     }
-    function once(cb) {
-      let called = false;
-      return (...params) => {
-        if (!called) {
-          called = true;
-          cb(...params);
-        }
-      };
+    function be(n) {
+      let e;
+      try {
+        ({ headers: e } = n);
+      } catch (m) {
+        e = void 0;
+      }
+      if (e == null) return { headers: {}, contentType: void 0, unreadable: true };
+      let t = {}, s = false, d = false;
+      try {
+        let m = je(e);
+        s = m !== null, t = m != null ? m : {};
+      } catch (m) {
+        d = true;
+      }
+      let u, x = false;
+      try {
+        typeof e.get == "function" && (u = e.get("content-type"), x = u == null);
+      } catch (m) {
+        u = void 0;
+      }
+      let y;
+      return typeof u == "string" ? y = u : s ? y = t["content-type"] : x || (d = true), { headers: t, contentType: y, unreadable: d };
     }
-    function EventSource(url2, eventSourceInitDict) {
-      var readyState = EventSource.CONNECTING;
-      var config = eventSourceInitDict || {};
-      Object.defineProperty(this, "readyState", {
-        get: function() {
-          return readyState;
-        }
-      });
-      Object.defineProperty(this, "url", {
-        get: function() {
-          return url2;
-        }
-      });
-      var self2 = this;
-      self2.reconnectInterval = 1e3;
-      var req;
-      var lastEventId = "";
-      if (config.headers && config.headers["Last-Event-ID"]) {
-        lastEventId = config.headers["Last-Event-ID"];
+    function xe(n) {
+      let e = [], t = 0, s = false;
+      for (let d = 0; d < n.length; d += 1) {
+        let u = n[d];
+        s && u === "\\" ? d += 1 : u === '"' ? s = !s : u === "," && !s && (e.push(n.slice(t, d)), t = d + 1);
       }
-      var discardTrailingNewline = false;
-      var data, eventName, eventId;
-      var reconnectUrl = null;
-      var retryDelayStrategy;
-      if (config.retryDelayStrategy) {
-        retryDelayStrategy = config.retryDelayStrategy;
-      } else {
-        retryDelayStrategy = new retryDelay.RetryDelayStrategy(
-          config.initialRetryDelayMillis !== null && config.initialRetryDelayMillis !== void 0 ? config.initialRetryDelayMillis : 1e3,
-          config.retryResetIntervalMillis,
-          config.maxBackoffMillis ? retryDelay.defaultBackoff(config.maxBackoffMillis) : null,
-          config.jitterRatio ? retryDelay.defaultJitter(config.jitterRatio) : null
-        );
-      }
-      var goodSinceAnchored = false;
-      var streamOriginUrl = new URL2(url2).origin;
-      let reconnectTimer;
-      function makeRequestUrlAndOptions() {
-        var actualUrl = url2;
-        var options = { headers: {} };
-        if (!config.skipDefaultHeaders) {
-          options.headers["Cache-Control"] = "no-cache";
-          options.headers["Accept"] = "text/event-stream";
-        }
-        if (lastEventId) options.headers["Last-Event-ID"] = lastEventId;
-        if (config.headers) {
-          for (var key in config.headers) {
-            if (config.headers.hasOwnProperty(key)) {
-              options.headers[key] = config.headers[key];
-            }
+      return e.push(n.slice(t)), e;
+    }
+    var oe = /[^\t\x20-\x7e\x80-\xff]/;
+    function Q() {
+      let n = /* @__PURE__ */ new Map();
+      return { addEventListener(e, t) {
+        let s = n.get(e);
+        s ? s.push(t) : n.set(e, [t]);
+      }, removeEventListener(e, t) {
+        let s = n.get(e);
+        if (s) {
+          for (let d = s.length - 1; d >= 0; d -= 1) if (s[d] === t) {
+            s.splice(d, 1);
+            break;
           }
+          s.length === 0 && n.delete(e);
         }
-        options.rejectUnauthorized = !!config.rejectUnauthorized;
-        if (config.proxy) {
-          actualUrl = null;
-          var parsedUrl = parse(url2);
-          var proxy = parse(config.proxy);
-          options.protocol = proxy.protocol === "https:" ? "https:" : "http:";
-          options.path = url2;
-          options.headers.Host = parsedUrl.host;
-          options.hostname = proxy.hostname;
-          options.host = proxy.host;
-          options.port = proxy.port;
-          if (proxy.username) {
-            options.auth = proxy.username + ":" + proxy.password;
-          }
-        }
-        if (config.agent) {
-          options.agent = config.agent;
-        }
-        if (config.https) {
-          for (var optName in config.https) {
-            if (httpsOptions.indexOf(optName) === -1) {
-              continue;
-            }
-            var option = config.https[optName];
-            if (option !== void 0) {
-              options[optName] = option;
-            }
-          }
-        }
-        if (config.withCredentials !== void 0) {
-          options.withCredentials = config.withCredentials;
-        }
-        if (config.method) {
-          options.method = config.method;
-        }
-        return { url: actualUrl, options };
+      }, dispatch(e, t) {
+        var s;
+        (s = n.get(e)) == null || s.slice().forEach((d) => d(t));
+      } };
+    }
+    var _ = class extends Error {
+      constructor(e, t) {
+        super(e), this.name = "ParseError", this.type = t.type, this.field = t.field, this.value = t.value, this.line = t.line;
       }
-      function defaultErrorFilter(error2) {
-        if (error2.status) {
-          var s = error2.status;
-          return s === 500 || s === 502 || s === 503 || s === 504;
-        }
-        return true;
+    };
+    var Z = 10;
+    var ee = 13;
+    var j = 32;
+    var Re = 6;
+    var Ne = 36e5;
+    function we(n, e, t) {
+      return t === 100 && n.charCodeAt(e + 1) === 97 && n.charCodeAt(e + 2) === 116 && n.charCodeAt(e + 3) === 97 && n.charCodeAt(e + 4) === 58;
+    }
+    function Le(n, e, t) {
+      return t === 101 && n.charCodeAt(e + 1) === 118 && n.charCodeAt(e + 2) === 101 && n.charCodeAt(e + 3) === 110 && n.charCodeAt(e + 4) === 116 && n.charCodeAt(e + 5) === 58;
+    }
+    function te(n, e) {
+      let t = 1;
+      for (; t < n.length && t < e.length; ) {
+        if (n.charCodeAt(t) !== e.charCodeAt(t)) return false;
+        t++;
       }
-      function failed(error2) {
-        if (readyState === EventSource.CLOSED) {
+      return n.length <= e.length || n.charCodeAt(e.length) === 58;
+    }
+    function se(n) {
+      if (typeof n == "function") throw new TypeError("`config` must be an object, got a function instead. Did you mean `createParser({onEvent: fn})`?");
+      let { maxBufferSize: e, onComment: t, onError: s, onEvent: d, onId: u, onRetry: x } = n, y = [], m = 0, O = "", w, L = "", E = 0, R, D = false, f = false, v = false;
+      function P() {
+        w !== void 0 && (u == null || u(w)), E > 0 && (d == null || d({ id: w, event: R, data: L })), w = void 0, L = "", E = 0, R = void 0;
+      }
+      function J(i, r, l) {
+        switch (i) {
+          case "event":
+            R = r || void 0;
+            break;
+          case "data":
+            L = E === 0 ? r : `${L}
+${r}`, E++;
+            break;
+          case "id":
+            r.includes("\0") || (w = r);
+            break;
+          case "retry":
+            /^\d+$/.test(r) ? x == null || x(Math.min(parseInt(r, 10), Ne)) : s == null || s(new _(`Invalid \`retry\` value: "${r}"`, { type: "invalid-retry", value: r, line: l }));
+            break;
+          default:
+            s == null || s(new _(`Unknown field "${i.length > 20 ? `${i.slice(0, 20)}\u2026` : i}"`, { type: "unknown-field", field: i, value: r, line: l }));
+            break;
+        }
+      }
+      function T(i, r, l) {
+        if (r === l) {
+          P();
           return;
         }
-        var errorEvent = error2 ? new Event2("error", error2) : new Event2("end", { message: "the request completed unexpectedly" });
-        var shouldRetry = (config.errorFilter || defaultErrorFilter)(errorEvent);
-        if (shouldRetry) {
-          readyState = EventSource.CONNECTING;
-          _emit(errorEvent);
-          scheduleReconnect();
-        } else {
-          _emit(errorEvent);
-          readyState = EventSource.CLOSED;
-          _emit(new Event2("closed"));
+        let g = i.charCodeAt(r);
+        if (we(i, r, g)) {
+          let p = i.charCodeAt(r + 5) === j ? r + 6 : r + 5, S = i.slice(p, l);
+          L = E === 0 ? S : `${L}
+${S}`, E++;
+          return;
+        }
+        if (Le(i, r, g)) {
+          R = i.slice(i.charCodeAt(r + 6) === j ? r + 7 : r + 6, l) || void 0;
+          return;
+        }
+        if (g === 105 && i.charCodeAt(r + 1) === 100 && i.charCodeAt(r + 2) === 58) {
+          let p = i.slice(i.charCodeAt(r + 3) === j ? r + 4 : r + 3, l);
+          p.includes("\0") || (w = p);
+          return;
+        }
+        if (g === 58) {
+          if (t) {
+            let p = i.slice(r, l);
+            t(p.slice(i.charCodeAt(r + 1) === j ? 2 : 1));
+          }
+          return;
+        }
+        let b = i.slice(r, l), A = b.indexOf(":");
+        if (A === -1) {
+          J(b, "", b);
+          return;
+        }
+        let a = b.slice(0, A), o = b.charCodeAt(A + 1) === j ? 2 : 1, c = b.slice(A + o);
+        J(a, c, b);
+      }
+      function Y(i) {
+        let r = 0;
+        if (i.indexOf("\r") === -1) {
+          let l = i.indexOf(`
+`, r);
+          for (; l !== -1; ) {
+            if (r === l) {
+              w !== void 0 && (u == null || u(w)), E > 0 && (d == null || d({ id: w, event: R, data: L })), w = void 0, L = "", E = 0, R = void 0, r = l + 1, l = i.indexOf(`
+`, r);
+              continue;
+            }
+            let g = i.charCodeAt(r);
+            if (we(i, r, g)) {
+              let b = i.charCodeAt(r + 5) === j ? r + 6 : r + 5, A = i.slice(b, l);
+              if (E === 0 && i.charCodeAt(l + 1) === Z) {
+                w !== void 0 && (u == null || u(w)), d == null || d({ id: w, event: R, data: A }), w = void 0, L = "", R = void 0, r = l + 2, l = i.indexOf(`
+`, r);
+                continue;
+              }
+              L = E === 0 ? A : `${L}
+${A}`, E++;
+            } else Le(i, r, g) ? R = i.slice(i.charCodeAt(r + 6) === j ? r + 7 : r + 6, l) || void 0 : T(i, r, l);
+            r = l + 1, l = i.indexOf(`
+`, r);
+          }
+          return i.slice(r);
+        }
+        for (; r < i.length; ) {
+          let l = i.indexOf("\r", r), g = i.indexOf(`
+`, r), b = -1;
+          if (l !== -1 && g !== -1 ? b = l < g ? l : g : l !== -1 ? l === i.length - 1 ? b = -1 : b = l : g !== -1 && (b = g), b === -1) break;
+          T(i, r, b), r = b + 1, i.charCodeAt(r - 1) === ee && i.charCodeAt(r) === Z && r++;
+        }
+        return i.slice(r);
+      }
+      function $(i) {
+        let r = i.charCodeAt(0);
+        return r === 58 && !!t || r === 100 && te(i, "data") || r === 101 && te(i, "event") || r === 105 && te(i, "id") || r === 114 && te(i, "retry");
+      }
+      function N(i) {
+        if (i) {
+          if (i.charCodeAt(i.length - 1) === ee) {
+            T(i, 0, i.length - 1), v = true;
+            return;
+          }
+          if ($(i)) {
+            y.push(i), m = i.length;
+            return;
+          }
+          f = true;
         }
       }
-      function scheduleReconnect() {
-        if (readyState !== EventSource.CONNECTING) return;
-        var delay = retryDelayStrategy.nextRetryDelay((/* @__PURE__ */ new Date()).getTime());
-        if (reconnectUrl) {
-          url2 = reconnectUrl;
-          reconnectUrl = null;
+      function k() {
+        e !== void 0 && (m + L.length <= e || (D = true, y.length = 0, m = 0, w = void 0, L = "", E = 0, R = void 0, f = false, v = false, s == null || s(new _(`Buffered data exceeded max buffer size of ${e} characters`, { type: "max-buffer-size-exceeded" }))));
+      }
+      function M(i) {
+        if (i.length === 0) return i;
+        if (v) return v = false, i.charCodeAt(0) === Z ? i.slice(1) : i;
+        let r = i.indexOf("\r"), l = i.indexOf(`
+`), g = r === -1 ? l : l === -1 || r < l ? r : l;
+        return g === -1 ? "" : g === i.length - 1 && i.charCodeAt(g) === ee ? (f = false, v = true, "") : (f = false, i.slice(g + (i.charCodeAt(g) === ee && i.charCodeAt(g + 1) === Z ? 2 : 1)));
+      }
+      function q(i) {
+        if (D) throw new Error("Cannot feed parser: it was terminated after exceeding the configured max buffer size. Call `reset()` to resume parsing.");
+        let r = i;
+        if (O !== void 0) {
+          if (r = O + r, r === "" || r === "\xEF" || r === "\xEF\xBB") {
+            O = r;
+            return;
+          }
+          O = void 0, r = r.replace(/^(?:\uFEFF|\xEF\xBB\xBF)/, "");
         }
-        var event = new Event2("retrying");
-        event.delayMillis = delay;
-        _emit(event);
-        clearTimeout(reconnectTimer);
-        reconnectTimer = setTimeout(function() {
-          if (readyState !== EventSource.CONNECTING) return;
-          connect();
-        }, delay);
-      }
-      function destroyRequest() {
-        if (req.destroy) req.destroy();
-        if (req.xhr && req.xhr.abort) req.xhr.abort();
-      }
-      function connect() {
-        var urlAndOptions = makeRequestUrlAndOptions();
-        var isSecure = urlAndOptions.options.protocol === "https:" || urlAndOptions.url && urlAndOptions.url.startsWith("https:");
-        const failOnce = once(failed);
-        var callback = function(res) {
-          if (res.statusCode === 301 || res.statusCode === 307) {
-            res.destroy();
-            if (!res.headers.location) {
-              failOnce({ status: res.statusCode, headers: res.headers, message: res.statusMessage });
+        if ((f || v) && (r = M(r), !r)) return;
+        if (!y.length) {
+          let g = Y(r);
+          g !== "" && N(g), k();
+          return;
+        }
+        if (r.indexOf(`
+`) === -1 && r.indexOf("\r") === -1) {
+          if (m < Re) {
+            let g = y.join("") + r.slice(0, Re - m);
+            if (!$(g)) {
+              y.length = 0, m = 0, f = true;
               return;
             }
-            if (res.statusCode === 307) reconnectUrl = url2;
-            url2 = res.headers.location;
-            process.nextTick(connect);
-            return;
           }
-          if (res.statusCode !== 200) {
-            res.destroy();
-            failOnce({ status: res.statusCode, headers: res.headers, message: res.statusMessage });
-            return;
-          }
-          data = "";
-          eventName = "";
-          eventId = void 0;
-          goodSinceAnchored = false;
-          readyState = EventSource.OPEN;
-          res.on("close", function() {
-            res.removeAllListeners("close");
-            res.removeAllListeners("end");
-            failOnce();
-          });
-          res.on("end", function() {
-            res.removeAllListeners("close");
-            res.removeAllListeners("end");
-            failOnce();
-          });
-          _emit(new Event2("open", { headers: res.headers }));
-          var isFirst = true;
-          var buf;
-          var startingPos = 0;
-          var startingFieldLength = -1;
-          let sizeUsed = 0;
-          res.on("data", function(chunk) {
-            if (!buf) {
-              buf = chunk;
-              if (isFirst && hasBom(buf)) {
-                buf = buf.slice(bom.length);
-                sizeUsed -= bom.length;
-              }
-            } else {
-              const [resize, newCapacity] = CalculateCapacity(buf.length, chunk.length + sizeUsed, MAX_OVER_ALLOCATION);
-              if (resize) {
-                let newBuffer = Buffer.alloc(newCapacity);
-                buf.copy(newBuffer, 0, 0, sizeUsed);
-                buf = newBuffer;
-              }
-              chunk.copy(buf, sizeUsed);
-            }
-            sizeUsed += chunk.length;
-            isFirst = false;
-            let pos = 0;
-            const length = sizeUsed;
-            while (pos < length) {
-              if (discardTrailingNewline) {
-                if (buf[pos] === lineFeed) {
-                  ++pos;
-                }
-                discardTrailingNewline = false;
-              }
-              var lineLength = -1;
-              var fieldLength = startingFieldLength;
-              var c;
-              for (var i2 = startingPos; lineLength < 0 && i2 < length; ++i2) {
-                c = buf[i2];
-                if (c === colon) {
-                  if (fieldLength < 0) {
-                    fieldLength = i2 - pos;
-                  }
-                } else if (c === carriageReturn) {
-                  discardTrailingNewline = true;
-                  lineLength = i2 - pos;
-                } else if (c === lineFeed) {
-                  lineLength = i2 - pos;
-                }
-              }
-              if (lineLength < 0) {
-                startingPos = length - pos;
-                startingFieldLength = fieldLength;
-                break;
-              } else {
-                startingPos = 0;
-                startingFieldLength = -1;
-              }
-              parseEventStreamLine(buf, pos, fieldLength, lineLength);
-              pos += lineLength + 1;
-            }
-            if (pos === length) {
-              buf = void 0;
-              sizeUsed = 0;
-            } else if (pos > 0) {
-              buf = buf.slice(pos);
-              sizeUsed = sizeUsed - pos;
-            }
-          });
-        };
-        var api = isSecure ? https2 : http3;
-        req = urlAndOptions.url ? api.request(urlAndOptions.url, urlAndOptions.options, callback) : api.request(urlAndOptions.options, callback);
-        if (config.readTimeoutMillis) {
-          req.setTimeout(config.readTimeoutMillis);
+          y.push(r), m += r.length, k();
+          return;
         }
-        if (config.body) {
-          req.write(config.body);
-        }
-        req.on("error", function(err) {
-          failOnce({ message: err.message });
-        });
-        req.on("timeout", function() {
-          failOnce({ message: "Read timeout, received no data in " + config.readTimeoutMillis + "ms, assuming connection is dead" });
-          destroyRequest();
-        });
-        if (req.setNoDelay) req.setNoDelay(true);
-        req.end();
+        y.push(r);
+        let l = y.join("");
+        y.length = 0, m = 0, N(Y(l)), k();
       }
-      connect();
-      function _emit(event) {
-        if (event) {
-          self2.emit(event.type, event);
+      function X(i = {}) {
+        if (i.consume && y.length > 0) {
+          let r = y.join("");
+          T(r, 0, r.length);
         }
+        O = "", w = void 0, L = "", E = 0, R = void 0, y.length = 0, m = 0, D = false, f = false, v = false;
       }
-      this._close = function() {
-        clearTimeout(reconnectTimer);
-        if (readyState === EventSource.CLOSED) return;
-        readyState = EventSource.CLOSED;
-        destroyRequest();
-        _emit(new Event2("closed"));
+      return { feed: q, reset: X };
+    }
+    function Ce(n, e, t, s) {
+      let d = n, u = 0, x;
+      return { nextRetryDelay(y) {
+        x != null && e && y - x >= e && (u = 0), x = null;
+        let m = t ? t(d, u) : d;
+        return u += 1, s ? s(m) : m;
+      }, setGoodSince(y) {
+        x = y;
+      }, setBaseDelay(y) {
+        d = y, u = 0;
+      } };
+    }
+    function Se(n) {
+      return (e, t) => {
+        let s = e * 2 ** t;
+        return s > n ? n : s;
       };
-      function receivedEvent(event) {
-        if (!goodSinceAnchored) {
-          goodSinceAnchored = true;
-          retryDelayStrategy.setGoodSince((/* @__PURE__ */ new Date()).getTime());
-        }
-        _emit(event);
+    }
+    function Ae(n) {
+      return (e) => e - Math.trunc(Math.random() * n * e);
+    }
+    var ae;
+    function de() {
+      if (ae === void 0) {
+        let n = globalThis == null ? void 0 : globalThis.performance;
+        ae = !(n && typeof n.now == "function");
       }
-      function parseEventStreamLine(buf, pos, fieldLength, lineLength) {
-        if (lineLength === 0) {
-          if (data.length > 0) {
-            var type = eventName || "message";
-            if (eventId !== void 0) {
-              lastEventId = eventId;
+      return ae ? Date.now() : globalThis.performance.now();
+    }
+    var re = 0;
+    var le = 1;
+    var z = 2;
+    var ce = 3600 * 1e3;
+    function $e(n) {
+      let e = false;
+      return (...t) => {
+        e || (e = true, n(...t));
+      };
+    }
+    function V(n, e) {
+      try {
+        let t = n == null ? void 0 : n.message;
+        return typeof t == "string" ? t : e;
+      } catch (t) {
+        return e;
+      }
+    }
+    function qe(n) {
+      if (n.status) {
+        let e = n.status;
+        return e === 500 || e === 502 || e === 503 || e === 504;
+      }
+      return true;
+    }
+    function Ue(n) {
+      var t;
+      let e = (t = globalThis.location) == null ? void 0 : t.href;
+      try {
+        return new URL(n, e).origin;
+      } catch (s) {
+        return "";
+      }
+    }
+    function Te(n, e) {
+      var g, b, A;
+      let t = e != null ? e : {};
+      if (t.createEventRegistry !== void 0 && typeof t.createEventRegistry != "function") throw new TypeError("createEventRegistry must be a function");
+      let s = ((g = t.createEventRegistry) != null ? g : Q)();
+      if (typeof (s == null ? void 0 : s.addEventListener) != "function" || typeof (s == null ? void 0 : s.removeEventListener) != "function" || typeof (s == null ? void 0 : s.dispatch) != "function") throw new TypeError("createEventRegistry must return an object with addEventListener, removeEventListener, and dispatch functions");
+      let d = n, u = "", x = re, y = "";
+      if (t.headers) {
+        let a = Object.keys(t.headers).find((o) => o.toLowerCase() === "last-event-id");
+        if (a !== void 0) {
+          let o = t.headers[a], c = Array.isArray(o) ? o[0] : o;
+          c != null && !oe.test(c) && (y = String(c));
+        }
+      }
+      let m = false, O = (b = t.retryDelayStrategy) != null ? b : Ce(t.initialRetryDelayMillis !== null && t.initialRetryDelayMillis !== void 0 ? t.initialRetryDelayMillis : 1e3, t.retryResetIntervalMillis, t.maxBackoffMillis ? Se(t.maxBackoffMillis) : null, t.jitterRatio ? Ae(t.jitterRatio) : null), w = (A = t.fetch) != null ? A : Ee, L, E, R, D, f = 0, v = { reconnectInterval: 1e3, onopen: void 0, onerror: void 0, onretrying: void 0, onclose: void 0 }, P = (a) => {
+        var p, S, B;
+        let o = false, c;
+        switch (a.type) {
+          case "open":
+            try {
+              (p = v.onopen) == null || p.call(v, a);
+            } catch (F) {
+              o = true, c = F;
             }
-            var event = new MessageEvent(type, {
-              data: data.slice(0, -1),
-              // remove trailing newline
-              lastEventId,
-              origin: streamOriginUrl
+            break;
+          case "error":
+            try {
+              (S = v.onerror) == null || S.call(v, a);
+            } catch (F) {
+              o = true, c = F;
+            }
+            break;
+          case "retrying":
+            try {
+              (B = v.onretrying) == null || B.call(v, a);
+            } catch (F) {
+              o = true, c = F;
+            }
+            break;
+          default:
+            break;
+        }
+        o && queueMicrotask(() => {
+          throw c;
+        });
+        try {
+          s.dispatch(a.type, a);
+        } catch (F) {
+          queueMicrotask(() => {
+            throw F;
+          });
+        }
+      }, J = () => {
+        let a = {};
+        return t.skipDefaultHeaders || (a["Cache-Control"] = "no-cache", a.Accept = "text/event-stream"), t.headers && Object.keys(t.headers).forEach((o) => {
+          if (o.toLowerCase() === "last-event-id") return;
+          let c = t.headers[o];
+          if (c === void 0) return;
+          let p = Object.keys(a).find((S) => S.toLowerCase() === o.toLowerCase());
+          p !== void 0 && p !== o && delete a[p], a[o] = Array.isArray(c) ? c.join(", ") : String(c);
+        }), y && (a["Last-Event-ID"] = y), a;
+      }, T = 0, Y = (a) => {
+        if (!m) {
+          m = true;
+          try {
+            O.setGoodSince(de());
+          } catch (o) {
+            queueMicrotask(() => {
+              throw o;
             });
-            data = "";
-            eventId = void 0;
-            receivedEvent(event);
           }
-          eventName = void 0;
-        } else {
-          var noValue = fieldLength < 0;
-          var step = 0;
-          var field = buf.slice(pos, pos + (noValue ? lineLength : fieldLength)).toString();
-          if (noValue) {
-            step = lineLength;
-          } else if (buf[pos + fieldLength + 1] !== space) {
-            step = fieldLength + 1;
-          } else {
-            step = fieldLength + 2;
+        }
+        T === f && P(a);
+      }, $ = se({ onId: (a) => {
+        T === f && (oe.test(a) || (y = a));
+      }, onRetry: (a) => {
+        if (T !== f) return;
+        let o = a > ce ? ce : a;
+        v.reconnectInterval = o;
+        try {
+          O.setBaseDelay(o);
+        } catch (c) {
+          queueMicrotask(() => {
+            throw c;
+          });
+        }
+      }, onEvent: (a) => {
+        T === f && Y(I(a.event || "message", { data: a.data, lastEventId: y, origin: u }));
+      } }), N = () => {
+        D !== void 0 && (clearTimeout(D), D = void 0);
+      }, k = () => {
+        var o;
+        f += 1;
+        let a = f;
+        N(), E == null || E.abort(), E = void 0;
+        try {
+          let c = (o = R == null ? void 0 : R.cancel) == null ? void 0 : o.call(R);
+          c && Promise.resolve(c).catch(() => {
+          });
+        } catch (c) {
+        }
+        return R = void 0, a;
+      }, M = (a) => {
+        var o, c;
+        try {
+          let p = (c = (o = a.body) == null ? void 0 : o.cancel) == null ? void 0 : c.call(o);
+          p && Promise.resolve(p).catch(() => {
+          });
+        } catch (p) {
+        }
+      }, q = (a) => {
+        N();
+        let o = t.readTimeoutMillis;
+        o && (D = setTimeout(() => {
+          a({ message: `Read timeout, received no data in ${o}ms, assuming connection is dead` });
+        }, o));
+      }, X = () => {
+        var F;
+        f += 1;
+        let a = f;
+        E == null || E.abort(), N();
+        let o = $e((h) => {
+          if (a !== f) return;
+          let U = k();
+          r(U, h);
+        });
+        if (t.urlBuilder) {
+          try {
+            d = t.urlBuilder();
+          } catch (h) {
+            o({ message: V(h, "urlBuilder failed") });
+            return;
           }
-          pos += step;
-          var valueLength = lineLength - step;
-          var value = buf.slice(pos, pos + valueLength).toString();
-          if (field === "data") {
-            data += value + "\n";
-          } else if (field === "event") {
-            eventName = value;
-          } else if (field === "id") {
-            if (!value.includes("\0")) {
-              eventId = value;
+          if (a !== f) return;
+        }
+        let c = (h) => {
+          var ue;
+          if (a !== f) {
+            M(h);
+            return;
+          }
+          let { headers: U, contentType: ne, unreadable: Me } = be(h), { status: fe } = h;
+          if (fe !== 200) {
+            let C;
+            try {
+              let H = h.statusText;
+              C = typeof H == "string" ? H : "";
+            } catch (H) {
+              C = "";
             }
-          } else if (field === "retry") {
-            if (/^\d+$/.test(value)) {
-              var retry = parseInt(value, 10);
-              if (retry > MAX_SERVER_DIRECTED_RETRY_DELAY_MILLIS) {
-                retry = MAX_SERVER_DIRECTED_RETRY_DELAY_MILLIS;
+            o({ status: fe, headers: U, message: C }), M(h);
+            return;
+          }
+          if (Me) {
+            o({ message: "stream response headers could not be read" }), M(h);
+            return;
+          }
+          if (ne !== void 0 && !xe(ne).every((C) => C.split(";", 1)[0].trim().toLowerCase() === "text/event-stream")) {
+            o({ headers: U, message: `unexpected Content-Type '${ne}', expected 'text/event-stream'` }), M(h);
+            return;
+          }
+          if (!h.body) {
+            o({ message: "stream response has no body" });
+            return;
+          }
+          if (u = Ue(h.url || d), a !== f) {
+            M(h);
+            return;
+          }
+          if ($.reset(), T = a, m = false, x = le, q(o), P(I("open", { headers: U })), a !== f) {
+            M(h);
+            return;
+          }
+          let K;
+          try {
+            K = h.body.getReader();
+          } catch (C) {
+            o({ message: V(C, "getReader failed") }), M(h);
+            return;
+          }
+          if (a !== f) {
+            try {
+              let C = (ue = K.cancel) == null ? void 0 : ue.call(K);
+              C && Promise.resolve(C).catch(() => {
+              });
+            } catch (C) {
+            }
+            M(h);
+            return;
+          }
+          R = K;
+          let Fe = new TextDecoder(), ie = 0;
+          (async () => {
+            try {
+              for (; ; ) {
+                let { done: C, value: H } = await K.read();
+                if (a !== f) return;
+                if (C) {
+                  o();
+                  return;
+                }
+                if (H) {
+                  let G2;
+                  try {
+                    G2 = Fe.decode(H, { stream: true });
+                  } catch (ze) {
+                    throw new TypeError("the transport supplied a chunk that is not a BufferSource");
+                  }
+                  H.byteLength > 0 && q(o), G2 && $.feed(G2);
+                }
+                if (ie += 1, ie >= 1024 && (ie = 0, await new Promise((G2) => {
+                  setTimeout(G2, 0);
+                }), a !== f)) return;
               }
-              self2.reconnectInterval = retry;
-              retryDelayStrategy.setBaseDelay(retry);
+            } catch (C) {
+              if (a !== f) return;
+              o({ message: V(C, "stream read failed") });
             }
+          })();
+        }, p = new AbortController();
+        E = p;
+        let S = (F = t.method) != null ? F : "GET", B = { method: S, headers: J(), signal: p.signal };
+        t.withCredentials && (B.credentials = "include"), t.body !== void 0 && !he.includes(S.toUpperCase()) && (B.body = t.body), q(o);
+        try {
+          w(d, B).then(c).catch((h) => {
+            a === f && o({ message: V(h, "stream request failed") });
+          });
+        } catch (h) {
+          o({ message: V(h, "stream request failed") });
+        }
+      }, i = (a) => {
+        if (a !== f) return;
+        let o;
+        try {
+          o = O.nextRetryDelay(de());
+        } catch (c) {
+          queueMicrotask(() => {
+            throw c;
+          });
+          let p = v.reconnectInterval;
+          Number.isFinite(p) && p >= 0 ? o = Math.min(p, ce) : o = 1e3;
+        }
+        P(I("retrying", { delayMillis: o })), a === f && (clearTimeout(L), L = setTimeout(() => {
+          a === f && X();
+        }, o));
+      }, r = (a, o) => {
+        var S;
+        if (a !== f) return;
+        let c = o ? I("error", ve(me({}, o), { message: (S = o == null ? void 0 : o.message) != null ? S : "" })) : I("end", { message: "the request completed unexpectedly" }), p;
+        try {
+          p = (t.errorFilter || qe)(c);
+        } catch (B) {
+          queueMicrotask(() => {
+            throw B;
+          }), p = false;
+        }
+        a === f && (p ? (x = re, P(c), i(a)) : (x = z, P(c), k(), P(I("closed"))));
+      };
+      return Object.defineProperties(v, { readyState: { enumerable: false, configurable: true, get() {
+        return x;
+      } }, url: { enumerable: false, configurable: true, get() {
+        return d;
+      } }, addEventListener: { enumerable: false, configurable: true, writable: true, value: function(o, c) {
+        typeof c == "function" && s.addEventListener(o, c);
+      } }, removeEventListener: { enumerable: false, configurable: true, writable: true, value: function(o, c) {
+        typeof c == "function" && s.removeEventListener(o, c);
+      } }, close: { enumerable: false, configurable: true, writable: true, value: function() {
+        var o;
+        if (clearTimeout(L), x !== z) {
+          x = z, k();
+          try {
+            (o = v.onclose) == null || o.call(v);
+          } finally {
+            P(I("closed"));
           }
         }
-      }
-    }
-    module.exports = {
-      EventSource
-    };
-    util4.inherits(EventSource, events.EventEmitter);
-    EventSource.prototype.constructor = EventSource;
-    ["open", "end", "error", "message", "retrying", "closed"].forEach(function(method) {
-      Object.defineProperty(EventSource.prototype, "on" + method, {
-        /**
-         * Returns the current listener
-         *
-         * @return {Mixed} the set function or undefined
-         * @api private
-         */
-        get: function get() {
-          var listener = this.listeners(method)[0];
-          return listener ? listener._listener ? listener._listener : listener : void 0;
-        },
-        /**
-         * Start listening for events
-         *
-         * @param {Function} listener the listener
-         * @return {Mixed} the set function or undefined
-         * @api private
-         */
-        set: function set(listener) {
-          this.removeAllListeners(method);
-          this.addEventListener(method, listener);
-        }
-      });
-    });
-    Object.defineProperty(EventSource, "CONNECTING", { enumerable: true, value: 0 });
-    Object.defineProperty(EventSource, "OPEN", { enumerable: true, value: 1 });
-    Object.defineProperty(EventSource, "CLOSED", { enumerable: true, value: 2 });
-    EventSource.prototype.CONNECTING = 0;
-    EventSource.prototype.OPEN = 1;
-    EventSource.prototype.CLOSED = 2;
-    var supportedOptions = [
-      "errorFilter",
-      "headers",
-      "https",
-      "initialRetryDelayMillis",
-      "jitterRatio",
-      "maxBackoffMillis",
-      "method",
-      "proxy",
-      "retryDelayStrategy",
-      "retryResetIntervalMillis",
-      "skipDefaultHeaders",
-      "withCredentials"
-    ];
-    var supportedOptionsObject = {};
-    for (i in supportedOptions) {
-      Object.defineProperty(supportedOptionsObject, supportedOptions[i], { enumerable: true, value: true });
-    }
-    var i;
-    Object.defineProperty(EventSource, "supportedOptions", { enumerable: true, value: supportedOptionsObject });
-    EventSource.prototype.close = function() {
-      this._close();
-    };
-    EventSource.prototype.addEventListener = function addEventListener(type, listener) {
-      if (typeof listener === "function") {
-        listener._listener = listener;
-        this.on(type, listener);
-      }
-    };
-    EventSource.prototype.dispatchEvent = function dispatchEvent(event) {
-      if (!event.type) {
-        throw new Error("UNSPECIFIED_EVENT_TYPE_ERR");
-      }
-      this.emit(event.type, event.detail);
-    };
-    EventSource.prototype.removeEventListener = function removeEventListener(type, listener) {
-      if (typeof listener === "function") {
-        listener._listener = void 0;
-        this.removeListener(type, listener);
-      }
-    };
-    function Event2(type, optionalProperties) {
-      Object.defineProperty(this, "type", { writable: false, value: type, enumerable: true });
-      if (optionalProperties) {
-        for (var f in optionalProperties) {
-          if (optionalProperties.hasOwnProperty(f)) {
-            Object.defineProperty(this, f, { writable: false, value: optionalProperties[f], enumerable: true });
-          }
-        }
-      }
-    }
-    function MessageEvent(type, eventInitDict) {
-      Object.defineProperty(this, "type", { writable: false, value: type, enumerable: true });
-      for (var f in eventInitDict) {
-        if (eventInitDict.hasOwnProperty(f)) {
-          Object.defineProperty(this, f, { writable: false, value: eventInitDict[f], enumerable: true });
-        }
-      }
+      } } }), X(), v;
     }
   }
 });
@@ -31672,10 +34008,50 @@ var require_HeaderWrapper = __commonJS({
 var require_NodeResponse = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/platform/NodeResponse.js"(exports) {
     "use strict";
+    var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar = exports && exports.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) {
+          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        }
+        __setModuleDefault(result, mod);
+        return result;
+      };
+    })();
+    var __importDefault = exports && exports.__importDefault || function(mod) {
+      return mod && mod.__esModule ? mod : { "default": mod };
+    };
     Object.defineProperty(exports, "__esModule", { value: true });
     var stream_1 = __require("stream");
-    var zlib2 = __require("zlib");
-    var HeaderWrapper_1 = require_HeaderWrapper();
+    var zlib2 = __importStar(__require("zlib"));
+    var HeaderWrapper_1 = __importDefault(require_HeaderWrapper());
     var NodeResponse = class {
       constructor(res) {
         this.chunks = [];
@@ -31733,39 +34109,80 @@ var require_NodeResponse = __commonJS({
 var require_NodeRequests = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/platform/NodeRequests.js"(exports) {
     "use strict";
+    var __createBinding = exports && exports.__createBinding || (Object.create ? (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      var desc = Object.getOwnPropertyDescriptor(m, k);
+      if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+        desc = { enumerable: true, get: function() {
+          return m[k];
+        } };
+      }
+      Object.defineProperty(o, k2, desc);
+    }) : (function(o, m, k, k2) {
+      if (k2 === void 0) k2 = k;
+      o[k2] = m[k];
+    }));
+    var __setModuleDefault = exports && exports.__setModuleDefault || (Object.create ? (function(o, v) {
+      Object.defineProperty(o, "default", { enumerable: true, value: v });
+    }) : function(o, v) {
+      o["default"] = v;
+    });
+    var __importStar = exports && exports.__importStar || /* @__PURE__ */ (function() {
+      var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function(o2) {
+          var ar = [];
+          for (var k in o2) if (Object.prototype.hasOwnProperty.call(o2, k)) ar[ar.length] = k;
+          return ar;
+        };
+        return ownKeys(o);
+      };
+      return function(mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) {
+          for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        }
+        __setModuleDefault(result, mod);
+        return result;
+      };
+    })();
+    var __importDefault = exports && exports.__importDefault || function(mod) {
+      return mod && mod.__esModule ? mod : { "default": mod };
+    };
     Object.defineProperty(exports, "__esModule", { value: true });
-    var http3 = __require("http");
-    var https2 = __require("https");
+    var http3 = __importStar(__require("http"));
+    var https2 = __importStar(__require("https"));
     var https_proxy_agent_1 = require_dist3();
-    var launchdarkly_eventsource_1 = require_eventsource2();
     var url_1 = __require("url");
     var util_1 = __require("util");
-    var zlib2 = __require("zlib");
-    var NodeResponse_1 = require_NodeResponse();
+    var zlib2 = __importStar(__require("zlib"));
+    var eventsource_1 = require_dist4();
+    var js_server_sdk_common_1 = require_dist();
+    var NodeResponse_1 = __importDefault(require_NodeResponse());
     var gzip = (0, util_1.promisify)(zlib2.gzip);
-    function processTlsOptions(tlsOptions) {
-      const options = {
-        ca: tlsOptions.ca,
-        cert: tlsOptions.cert,
-        checkServerIdentity: tlsOptions.checkServerIdentity,
-        ciphers: tlsOptions.ciphers,
-        // Our interface says object for the pfx object. But the node
-        // type is more strict. This is also true for the key and KeyObject.
-        // @ts-ignore
-        pfx: tlsOptions.pfx,
-        // @ts-ignore
-        key: tlsOptions.key,
-        passphrase: tlsOptions.passphrase,
-        rejectUnauthorized: tlsOptions.rejectUnauthorized,
-        secureProtocol: tlsOptions.secureProtocol,
-        servername: tlsOptions.servername
-      };
-      Object.keys(options).forEach((key) => {
-        if (options[key] === void 0) {
-          delete options[key];
-        }
-      });
-      return options;
+    var TLS_OPTION_NAMES = [
+      "pfx",
+      "key",
+      "passphrase",
+      "cert",
+      "ca",
+      "ciphers",
+      "rejectUnauthorized",
+      "secureProtocol",
+      "servername",
+      "checkServerIdentity"
+    ];
+    function tlsRequestOptions(tlsOptions) {
+      const merged = {};
+      if (tlsOptions) {
+        const bag = tlsOptions;
+        TLS_OPTION_NAMES.forEach((name) => {
+          if (bag[name] !== void 0) {
+            merged[name] = bag[name];
+          }
+        });
+      }
+      return merged;
     }
     function processProxyOptions(proxyOptions, additional = {}) {
       var _a;
@@ -31781,11 +34198,6 @@ var require_NodeRequests = __commonJS({
           "Proxy-Authorization": `Basic ${Buffer.from(proxyOptions.auth).toString("base64")}`
         };
       }
-      Object.keys(parsedOptions).forEach((key) => {
-        if (parsedOptions[key] === void 0) {
-          delete parsedOptions[key];
-        }
-      });
       return new https_proxy_agent_1.HttpsProxyAgent(proxyUrl, parsedOptions);
     }
     function createAgent(tlsOptions, proxyOptions, logger) {
@@ -31794,7 +34206,7 @@ var require_NodeRequests = __commonJS({
         logger === null || logger === void 0 ? void 0 : logger.warn("Proxy configured with TLS options, but is not using an https auth.");
       }
       if (tlsOptions) {
-        const agentOptions = processTlsOptions(tlsOptions);
+        const agentOptions = tlsRequestOptions(tlsOptions);
         if (proxyOptions) {
           return processProxyOptions(proxyOptions, agentOptions);
         }
@@ -31820,29 +34232,37 @@ var require_NodeRequests = __commonJS({
         this._hasProxyAuth = false;
         this._enableBodyCompression = false;
         this._agent = resolveAgent(tlsOptions, proxyOptions, proxyAgent, logger);
+        this._tlsParams = tlsRequestOptions(proxyAgent ? void 0 : tlsOptions);
         this._hasProxy = !!proxyOptions || !!proxyAgent;
         this._hasProxyAuth = !!(proxyOptions === null || proxyOptions === void 0 ? void 0 : proxyOptions.auth) || !!proxyAgent;
         this._enableBodyCompression = !!enableEventCompression;
       }
       async fetch(url2, options = {}) {
         var _a, _b;
+        if (options.streaming) {
+          return this._streamingFetch(url2, options);
+        }
         const isSecure = url2.startsWith("https://");
         const impl = isSecure ? https2 : http3;
         const headers = Object.assign({}, options.headers);
         let bodyData = options.body;
         if (((_a = options.method) === null || _a === void 0 ? void 0 : _a.toLowerCase()) === "get") {
           headers["accept-encoding"] = "gzip";
-        } else if (this._enableBodyCompression && !!options.compressBodyIfPossible && ((_b = options.method) === null || _b === void 0 ? void 0 : _b.toLowerCase()) === "post" && options.body) {
+        } else if (this._enableBodyCompression && !!options.compressBodyIfPossible && ((_b = options.method) === null || _b === void 0 ? void 0 : _b.toLowerCase()) === "post" && typeof options.body === "string" && options.body.length > 0) {
           headers["content-encoding"] = "gzip";
           bodyData = await gzip(Buffer.from(options.body, "utf8"));
         }
+        const requestOptions = {
+          timeout: options.timeout,
+          headers,
+          method: options.method,
+          agent: this._agent
+        };
+        if (isSecure) {
+          Object.assign(requestOptions, this._tlsParams);
+        }
         return new Promise((resolve, reject) => {
-          const req = impl.request(url2, {
-            timeout: options.timeout,
-            headers,
-            method: options.method,
-            agent: this._agent
-          }, (res) => resolve(new NodeResponse_1.default(res)));
+          const req = impl.request(url2, requestOptions, (res) => resolve(new NodeResponse_1.default(res)));
           if (bodyData) {
             req.write(bodyData);
           }
@@ -31855,9 +34275,38 @@ var require_NodeRequests = __commonJS({
           req.end();
         });
       }
+      /**
+       * The transport for a streaming request. It does not request compressed content. It follows
+       * 301 and 307 redirects through `internal.followStreamingRedirects`, and each hop re-sends
+       * the method, body, and headers, the Authorization header included, to its redirect target.
+       * It applies no read or socket timeout, and it ignores the timeout option. The caller owns
+       * the read timeout. It cancels through the abort signal or through the body `cancel`.
+       */
+      async _streamingFetch(url2, options) {
+        const baseOptions = {
+          method: options.method,
+          headers: options.headers,
+          agent: this._agent,
+          signal: options.signal
+        };
+        const doRequest = (requestUrl) => {
+          const isSecure = requestUrl.startsWith("https://");
+          const impl = isSecure ? https2 : http3;
+          const requestOptions = isSecure ? Object.assign(Object.assign({}, baseOptions), this._tlsParams) : baseOptions;
+          return new Promise((resolve, reject) => {
+            const req = impl.request(requestUrl, requestOptions, resolve);
+            req.setNoDelay(true);
+            req.on("error", reject);
+            if (options.body !== void 0) {
+              req.write(options.body);
+            }
+            req.end();
+          });
+        };
+        return js_server_sdk_common_1.internal.createStreamingResponse(await js_server_sdk_common_1.internal.followStreamingRedirects(url2, doRequest));
+      }
       createEventSource(url2, eventSourceInitDict) {
-        const expandedOptions = Object.assign(Object.assign({}, eventSourceInitDict), { agent: this._agent, tlsParams: this._tlsOptions, maxBackoffMillis: 30 * 1e3, jitterRatio: 0.5 });
-        return new launchdarkly_eventsource_1.EventSource(url2, expandedOptions);
+        return (0, eventsource_1.createEventSource)(url2, Object.assign(Object.assign({}, eventSourceInitDict), { maxBackoffMillis: 30 * 1e3, jitterRatio: 0.5, fetch: (fetchUrl, init2) => this.fetch(fetchUrl, Object.assign(Object.assign({}, init2), { streaming: true })) }));
       }
       getEventSourceCapabilities() {
         return {
@@ -31881,11 +34330,14 @@ var require_NodeRequests = __commonJS({
 var require_NodePlatform = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/platform/NodePlatform.js"(exports) {
     "use strict";
+    var __importDefault = exports && exports.__importDefault || function(mod) {
+      return mod && mod.__esModule ? mod : { "default": mod };
+    };
     Object.defineProperty(exports, "__esModule", { value: true });
-    var NodeCrypto_1 = require_NodeCrypto();
-    var NodeFilesystem_1 = require_NodeFilesystem();
-    var NodeInfo_1 = require_NodeInfo();
-    var NodeRequests_1 = require_NodeRequests();
+    var NodeCrypto_1 = __importDefault(require_NodeCrypto());
+    var NodeFilesystem_1 = __importDefault(require_NodeFilesystem());
+    var NodeInfo_1 = __importDefault(require_NodeInfo());
+    var NodeRequests_1 = __importDefault(require_NodeRequests());
     var NodePlatform = class {
       constructor(options) {
         this.fileSystem = new NodeFilesystem_1.default();
@@ -31902,12 +34354,15 @@ var require_NodePlatform = __commonJS({
 var require_LDClientNode = __commonJS({
   "node_modules/@launchdarkly/node-server-sdk/dist/src/LDClientNode.js"(exports) {
     "use strict";
+    var __importDefault = exports && exports.__importDefault || function(mod) {
+      return mod && mod.__esModule ? mod : { "default": mod };
+    };
     Object.defineProperty(exports, "__esModule", { value: true });
     var events_1 = __require("events");
     var util_1 = __require("util");
     var js_server_sdk_common_1 = require_dist();
-    var BigSegmentsStoreStatusProviderNode_1 = require_BigSegmentsStoreStatusProviderNode();
-    var NodePlatform_1 = require_NodePlatform();
+    var BigSegmentsStoreStatusProviderNode_1 = __importDefault(require_BigSegmentsStoreStatusProviderNode());
+    var NodePlatform_1 = __importDefault(require_NodePlatform());
     var LDClientNode = class extends js_server_sdk_common_1.LDClientImpl {
       constructor(sdkKey, options) {
         const fallbackLogger = new js_server_sdk_common_1.BasicLogger({
@@ -32041,19 +34496,21 @@ var require_src2 = __commonJS({
     var __exportStar = exports && exports.__exportStar || function(m, exports2) {
       for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports2, p)) __createBinding(exports2, m, p);
     };
+    var __importDefault = exports && exports.__importDefault || function(mod) {
+      return mod && mod.__esModule ? mod : { "default": mod };
+    };
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.basicLogger = exports.init = void 0;
+    exports.init = init2;
+    exports.basicLogger = basicLogger;
     var js_server_sdk_common_1 = require_dist();
-    var LDClientNode_1 = require_LDClientNode();
+    var LDClientNode_1 = __importDefault(require_LDClientNode());
     __exportStar(require_dist(), exports);
     function init2(sdkKey, options = {}) {
       return new LDClientNode_1.default(sdkKey, options);
     }
-    exports.init = init2;
     function basicLogger(options) {
       return new js_server_sdk_common_1.BasicLogger(options);
     }
-    exports.basicLogger = basicLogger;
   }
 });
 
@@ -42761,7 +45218,7 @@ var require_agent2 = __commonJS({
 });
 
 // node_modules/https-proxy-agent/dist/index.js
-var require_dist4 = __commonJS({
+var require_dist5 = __commonJS({
   "node_modules/https-proxy-agent/dist/index.js"(exports, module) {
     "use strict";
     var __importDefault = exports && exports.__importDefault || function(mod) {
@@ -45893,7 +48350,7 @@ function getEnv(key) {
 }
 
 // node_modules/axios/lib/adapters/http.js
-var import_https_proxy_agent = __toESM(require_dist4(), 1);
+var import_https_proxy_agent = __toESM(require_dist5(), 1);
 var import_follow_redirects = __toESM(require_follow_redirects(), 1);
 import http from "http";
 import https from "https";
